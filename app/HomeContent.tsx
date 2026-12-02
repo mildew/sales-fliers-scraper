@@ -55,6 +55,11 @@ const ACTIVE_STORE_KEYS: Record<string, StoreKey> = {
 };
 
 const FLYER_CACHE_TTL_MS = 4 * 60 * 60 * 1000;
+// How long a cached flyer may be kept when the probe could not confirm it
+// (check endpoint down, store page unreachable, marker not found any more).
+// The 4h TTL still applies; this only bounds the "we couldn't tell" case, which
+// otherwise pinned last week's flyer until the TTL ran out.
+const UNVERIFIED_TRUST_MS = 30 * 60 * 1000;
 const flyerCache = new Map<StoreKey, { savedAt: number; data: ScrapeResult }>();
 
 // Shape returned by /api/scrape/check - just the current version markers
@@ -221,6 +226,24 @@ export default function HomeContent() {
     return Date.now() - fetchedAt <= FLYER_CACHE_TTL_MS;
   };
 
+  // Age of a result by the server timestamp it carries (Infinity when absent).
+  const resultAgeMs = (result: ScrapeResult) => {
+    const fetchedAt = new Date(result.timestamp).getTime();
+    return Number.isNaN(fetchedAt) ? Infinity : Date.now() - fetchedAt;
+  };
+
+  // A fresh result is only trustworthy once the probe confirmed its version
+  // marker. `markersMatch` is null when the probe could not tell, and then the
+  // cache is trusted only briefly - otherwise a failed probe would hide a new
+  // flyer for the rest of the TTL and no reload could fix it.
+  const isCacheTrusted = (
+    result: ScrapeResult,
+    markersMatch: boolean | null,
+  ) =>
+    markersMatch === true ||
+    (markersMatch === null &&
+      resultAgeMs(result) < UNVERIFIED_TRUST_MS);
+
   const paintResult = (
     store: StoreKey,
     result: ScrapeResult,
@@ -232,39 +255,42 @@ export default function HomeContent() {
     setCachedSource((prev) => ({ ...prev, [store]: source }));
   };
 
-  // Do the cached flyer's markers match what's live right now? A null marker
-  // from the probe means we couldn't find it on the store's page (temporarily
-  // removed, page structure changed, or a transient fetch failure). Null is
-  // treated as "unknown" so we keep the cached copy instead of re-downloading
-  // on every visit; the TTL still catches genuine in-place updates.
+  // One version marker: null means the probe couldn't find it on the store's
+  // page (removed, markup changed, or a transient fetch failure) - unknown.
+  const markerMatches = (
+    live: string | number | null,
+    cached: string | number | null | undefined,
+  ): boolean | null => (live === null ? null : (cached ?? null) === live);
+
+  // Any known mismatch means "changed"; all-unknown means "we can't tell".
+  const anyMismatch = (...parts: (boolean | null)[]): boolean | null =>
+    parts.includes(false) ? false : parts.includes(true) ? true : null;
+
+  // Do the cached flyer's markers still match what's live right now? Returns
+  // null when the probe gave us nothing to compare (see isCacheTrusted).
   const flyerMarkersMatch = (
     store: StoreKey,
     check: FlyerCheck,
     result: ScrapeResult,
-  ) => {
+  ): boolean | null => {
     if (store === "food-coop") {
-      const main = check.ashlandCoop.mainFlyerFileName;
-      return (
-        main === null || (result.pdfFileName ?? null) === main
+      return markerMatches(
+        check.ashlandCoop.mainFlyerFileName,
+        result.pdfFileName,
       );
     }
     if (store === "shop-n-kart") {
-      return (
-        (check.shopNKart.dateRange === null ||
-          (result.dateRange ?? null) === check.shopNKart.dateRange) &&
-        (check.shopNKart.ionDateRange === null ||
-          (result.ionDateRange ?? null) === check.shopNKart.ionDateRange)
+      return anyMismatch(
+        markerMatches(check.shopNKart.dateRange, result.dateRange),
+        markerMatches(check.shopNKart.ionDateRange, result.ionDateRange),
       );
     }
     if (store === "market-of-choice") {
-      return (
-        check.marketOfChoice.pdfDate === null ||
-        (result.pdfDate ?? null) === check.marketOfChoice.pdfDate
-      );
+      return markerMatches(check.marketOfChoice.pdfDate, result.pdfDate);
     }
-    const liveId = check.albertsons?.publicationId ?? null;
-    return (
-      liveId === null || (result.albertsonsPublicationId ?? null) === liveId
+    return markerMatches(
+      check.albertsons?.publicationId ?? null,
+      result.albertsonsPublicationId,
     );
   };
 
@@ -347,13 +373,12 @@ export default function HomeContent() {
     if (
       current &&
       isResultFresh(current) &&
-      (check === undefined || (check && flyerMarkersMatch(store, check, current)))
-    ) {
-      paintResult(
-        store,
+      isCacheTrusted(
         current,
-        cachedSource[store] ?? "cache",
-      );
+        check ? flyerMarkersMatch(store, check, current) : null,
+      )
+    ) {
+      paintResult(store, current, cachedSource[store] ?? "cache");
       return;
     }
 
@@ -365,7 +390,10 @@ export default function HomeContent() {
       const sameVersion =
         !!base &&
         isResultFresh(base) &&
-        (!resolvedCheck || flyerMarkersMatch(store, resolvedCheck, base));
+        isCacheTrusted(
+          base,
+          resolvedCheck ? flyerMarkersMatch(store, resolvedCheck, base) : null,
+        );
 
       if (sameVersion) {
         paintResult(store, base, "cache");
@@ -542,7 +570,11 @@ export default function HomeContent() {
                     {lastUpdatedLabel && (
                       <span className="text-[11px] font-medium text-muted-foreground/70 uppercase tracking-wider">
                         {lastUpdatedLabel}
-                        {showingFromCache ? " · from cache" : ""}
+                        {showingFromCache
+                          ? isLoadingFlyers
+                            ? " · checking for a newer flyer"
+                            : " · from cache"
+                          : ""}
                       </span>
                     )}
                     {refreshCountdown && (

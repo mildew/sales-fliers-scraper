@@ -3,7 +3,10 @@
 // markers (date strings, PDF filenames) - they NEVER download the flyers
 // themselves. The client uses them to decide whether a cached flyer is
 // still current, so page reloads don't re-download multi-MB flyers.
-const PROBE_TIMEOUT_MS = 10_000;
+// A store page slower than this is reported as "no marker" (unknown version)
+// rather than holding up the page load: a probe in the check route blocks the
+// client's update decision, so 10s here meant ~10s of last week's flyer.
+const PROBE_TIMEOUT_MS = 4_000;
 
 async function probeFetch(
   url: string,
