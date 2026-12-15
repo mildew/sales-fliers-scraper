@@ -123,6 +123,8 @@ export default function PDFViewer({
   }, [file, onDocumentLoadSuccess, onError]);
 
   useEffect(() => {
+    let cancelled = false;
+
     const renderPage = async () => {
       if (!pdfDoc || !canvasRef.current) return;
 
@@ -138,6 +140,7 @@ export default function PDFViewer({
         }
 
         const page: PDFPageProxy = await pdfDoc.getPage(pageNumber);
+        if (cancelled) return;
         const viewport = page.getViewport({ scale: renderScale });
 
         const canvas = canvasRef.current;
@@ -165,9 +168,11 @@ export default function PDFViewer({
         };
 
         // Store the render task so we can cancel it if needed
-        renderTaskRef.current = page.render(renderContext);
-        await renderTaskRef.current.promise;
-        renderTaskRef.current = null;
+        const task = page.render(renderContext);
+        renderTaskRef.current = task;
+        await task.promise;
+        if (renderTaskRef.current === task) renderTaskRef.current = null;
+        if (cancelled) return;
 
         // Scan a downscaled copy: keeps the detection cheap and memory small
         // on phones while still locating the content bounds reliably.
@@ -231,6 +236,7 @@ export default function PDFViewer({
           bounds.height,
         );
       } catch (error) {
+        if (cancelled) return;
         if (
           error instanceof Error &&
           error.message &&
@@ -250,6 +256,7 @@ export default function PDFViewer({
 
     // Cleanup function to cancel render when component unmounts or dependencies change
     return () => {
+      cancelled = true;
       if (renderTaskRef.current) {
         try {
           renderTaskRef.current.cancel();
@@ -336,7 +343,7 @@ export default function PDFViewer({
       if (pointerDownRef.current) {
         const dx = e.clientX - pointerDownRef.current.x;
         const dy = e.clientY - pointerDownRef.current.y;
-        if (dx * dx + dy * dy > 36) movedRef.current = true;
+        if (dx * dx + dy * dy > 100) movedRef.current = true;
       }
       if (isDragging && viewScale > 1) {
         setPosition({
@@ -349,6 +356,7 @@ export default function PDFViewer({
   );
 
   const handleMouseUp = useCallback(() => {
+    pointerDownRef.current = null;
     setIsDragging(false);
   }, []);
 
@@ -376,7 +384,7 @@ export default function PDFViewer({
       if (pointerDownRef.current) {
         const dx = touch.clientX - pointerDownRef.current.x;
         const dy = touch.clientY - pointerDownRef.current.y;
-        if (dx * dx + dy * dy > 36) movedRef.current = true;
+        if (dx * dx + dy * dy > 100) movedRef.current = true;
       }
       if (isDragging && viewScale > 1) {
         setPosition({
@@ -389,16 +397,25 @@ export default function PDFViewer({
   );
 
   const handleTouchEnd = useCallback(() => {
+    pointerDownRef.current = null;
     setIsDragging(false);
   }, []);
 
   const handleContainerClick = (e: React.MouseEvent) => {
     if (movedRef.current || !containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width;
-    if (x <= 0.3) {
+    let boundary = rect.left + rect.width / 2;
+    const canvasRect = canvasRef.current?.getBoundingClientRect();
+    if (
+      canvasRect &&
+      e.clientX >= canvasRect.left &&
+      e.clientX <= canvasRect.right
+    ) {
+      boundary = canvasRect.left + canvasRect.width / 2;
+    }
+    if (e.clientX < boundary) {
       previousPage();
-    } else if (x >= 0.7) {
+    } else {
       nextPage();
     }
   };
