@@ -68,6 +68,103 @@ function findContentBounds(
   };
 }
 
+type PdfRenderTask = ReturnType<PDFPageProxy["render"]>;
+
+async function renderPageCanvas(
+  pdfDoc: PDFDocumentProxy,
+  pageNumber: number,
+  renderScale: number,
+  onTask?: (task: PdfRenderTask) => void,
+): Promise<HTMLCanvasElement> {
+  const page: PDFPageProxy = await pdfDoc.getPage(pageNumber);
+  const viewport = page.getViewport({ scale: renderScale });
+
+  const isDarkMode = document.documentElement.classList.contains("dark");
+  const background = isDarkMode ? "#1a1a2e" : "#fafafa";
+
+  const buffer = document.createElement("canvas");
+  buffer.width = viewport.width;
+  buffer.height = viewport.height;
+  const bufferContext = buffer.getContext("2d");
+  if (!bufferContext) throw new Error("Could not create canvas context");
+  bufferContext.fillStyle = background;
+  bufferContext.fillRect(0, 0, buffer.width, buffer.height);
+
+  const task = page.render({
+    canvasContext: bufferContext,
+    viewport: viewport,
+    canvas: buffer,
+  });
+  onTask?.(task);
+  await task.promise;
+
+  // Scan a downscaled copy: keeps the detection cheap and memory small
+  // on phones while still locating the content bounds reliably.
+  const sampleScale = Math.max(
+    1,
+    Math.ceil(Math.max(buffer.width, buffer.height) / 1000),
+  );
+  const sample = document.createElement("canvas");
+  sample.width = Math.max(1, Math.ceil(buffer.width / sampleScale));
+  sample.height = Math.max(1, Math.ceil(buffer.height / sampleScale));
+  const sampleContext = sample.getContext("2d");
+
+  let bounds = {
+    x: 0,
+    y: 0,
+    width: buffer.width,
+    height: buffer.height,
+  };
+  if (sampleContext) {
+    sampleContext.drawImage(buffer, 0, 0, sample.width, sample.height);
+    const raw = findContentBounds(
+      sampleContext,
+      sample.width,
+      sample.height,
+      isDarkMode,
+    );
+    if (
+      raw.x !== 0 ||
+      raw.y !== 0 ||
+      raw.width !== sample.width ||
+      raw.height !== sample.height
+    ) {
+      const scaleX = buffer.width / sample.width;
+      const scaleY = buffer.height / sample.height;
+      const pad = 8;
+      const x = Math.max(0, Math.floor(raw.x * scaleX) - pad);
+      const y = Math.max(0, Math.floor(raw.y * scaleY) - pad);
+      const right = Math.min(
+        buffer.width,
+        Math.ceil((raw.x + raw.width) * scaleX) + pad,
+      );
+      const bottom = Math.min(
+        buffer.height,
+        Math.ceil((raw.y + raw.height) * scaleY) + pad,
+      );
+      bounds = { x, y, width: right - x, height: bottom - y };
+    }
+  }
+
+  const output = document.createElement("canvas");
+  output.width = bounds.width;
+  output.height = bounds.height;
+  const outputContext = output.getContext("2d");
+  if (!outputContext) throw new Error("Could not create canvas context");
+  outputContext.drawImage(
+    buffer,
+    bounds.x,
+    bounds.y,
+    bounds.width,
+    bounds.height,
+    0,
+    0,
+    bounds.width,
+    bounds.height,
+  );
+  return output;
+}
+
 export default function PDFViewer({
   file,
   onDocumentLoadSuccess,
@@ -84,11 +181,23 @@ export default function PDFViewer({
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const renderTaskRef = useRef<any>(null);
+  const pageCacheRef = useRef<Map<number, HTMLCanvasElement>>(new Map());
+  const pagePromiseRef = useRef<Map<number, Promise<HTMLCanvasElement>>>(
+    new Map(),
+  );
+  const pageTaskRef = useRef<Map<number, PdfRenderTask>>(new Map());
   const pointerDownRef = useRef<{ x: number; y: number } | null>(null);
   const movedRef = useRef(false);
 
+  // Latest callbacks without re-running the load/render effects on parent renders.
+  const onDocumentLoadSuccessRef = useRef(onDocumentLoadSuccess);
+  onDocumentLoadSuccessRef.current = onDocumentLoadSuccess;
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+
   useEffect(() => {
+    let cancelled = false;
+
     const loadPDF = async () => {
       try {
         // Handle data URI format
@@ -106,12 +215,14 @@ export default function PDFViewer({
 
         const loadingTask = pdfjsLib.getDocument(pdfData);
         const pdf = await loadingTask.promise;
+        if (cancelled) return;
         setPdfDoc(pdf);
         setNumPages(pdf.numPages);
-        onDocumentLoadSuccess?.(pdf.numPages);
+        onDocumentLoadSuccessRef.current?.(pdf.numPages);
       } catch (error) {
+        if (cancelled) return;
         console.error("Error loading PDF:", error);
-        onError?.(
+        onErrorRef.current?.(
           error instanceof Error ? error : new Error("Failed to load PDF"),
         );
       }
@@ -120,121 +231,115 @@ export default function PDFViewer({
     if (file) {
       loadPDF();
     }
-  }, [file, onDocumentLoadSuccess, onError]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [file]);
+
+  // Clear the rendered-page cache when the document changes or the viewer closes.
+  useEffect(() => {
+    pageCacheRef.current.clear();
+    pagePromiseRef.current.clear();
+
+    return () => {
+      pageTaskRef.current.forEach((task) => {
+        try {
+          task.cancel();
+        } catch {
+          // Ignore cancellation errors
+        }
+      });
+      pageTaskRef.current.clear();
+      pageCacheRef.current.clear();
+      pagePromiseRef.current.clear();
+    };
+  }, [pdfDoc]);
 
   useEffect(() => {
     let cancelled = false;
+    let prefetchTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const renderPage = async () => {
-      if (!pdfDoc || !canvasRef.current) return;
+    const canvas = canvasRef.current;
+    if (!pdfDoc || !canvas) return;
 
-      try {
-        // Cancel any previous render task
-        if (renderTaskRef.current) {
-          try {
-            renderTaskRef.current.cancel();
-          } catch (e) {
-            // Ignore cancellation errors
+    const getPageCanvas = (page: number): Promise<HTMLCanvasElement> => {
+      const cache = pageCacheRef.current;
+      const cached = cache.get(page);
+      if (cached) {
+        // Refresh LRU order.
+        cache.delete(page);
+        cache.set(page, cached);
+        return Promise.resolve(cached);
+      }
+
+      const pending = pagePromiseRef.current;
+      const inFlight = pending.get(page);
+      if (inFlight) return inFlight;
+
+      const promise = renderPageCanvas(pdfDoc, page, renderScale, (task) => {
+        pageTaskRef.current.set(page, task);
+        const clearTask = () => {
+          if (pageTaskRef.current.get(page) === task) {
+            pageTaskRef.current.delete(page);
           }
-          renderTaskRef.current = null;
-        }
+        };
+        task.promise.then(clearTask, clearTask);
+      })
+        .then((rendered) => {
+          pending.delete(page);
+          cache.set(page, rendered);
+          // Keep at most 4 rendered pages so memory stays bounded.
+          while (cache.size > 4) {
+            const oldest = cache.keys().next().value;
+            if (oldest === undefined) break;
+            cache.delete(oldest);
+          }
+          return rendered;
+        })
+        .catch((error) => {
+          pending.delete(page);
+          throw error;
+        });
 
-        const page: PDFPageProxy = await pdfDoc.getPage(pageNumber);
+      pending.set(page, promise);
+      return promise;
+    };
+
+    const showPage = async () => {
+      try {
+        const rendered = await getPageCanvas(pageNumber);
         if (cancelled) return;
-        const viewport = page.getViewport({ scale: renderScale });
 
-        const canvas = canvasRef.current;
         const context = canvas.getContext("2d");
         if (!context) return;
+        canvas.width = rendered.width;
+        canvas.height = rendered.height;
+        context.drawImage(rendered, 0, 0);
 
-        // Check if dark mode is enabled
-        const isDarkMode = document.documentElement.classList.contains("dark");
-        const background = isDarkMode ? "#1a1a2e" : "#fafafa";
-
-        // Render to an off-screen canvas first so we can trim the empty margins
-        // before sizing the visible canvas.
-        const buffer = document.createElement("canvas");
-        buffer.width = viewport.width;
-        buffer.height = viewport.height;
-        const bufferContext = buffer.getContext("2d");
-        if (!bufferContext) return;
-        bufferContext.fillStyle = background;
-        bufferContext.fillRect(0, 0, buffer.width, buffer.height);
-
-        const renderContext = {
-          canvasContext: bufferContext,
-          viewport: viewport,
-          canvas: buffer,
-        };
-
-        // Store the render task so we can cancel it if needed
-        const task = page.render(renderContext);
-        renderTaskRef.current = task;
-        await task.promise;
-        if (renderTaskRef.current === task) renderTaskRef.current = null;
-        if (cancelled) return;
-
-        // Scan a downscaled copy: keeps the detection cheap and memory small
-        // on phones while still locating the content bounds reliably.
-        const sampleScale = Math.max(
-          1,
-          Math.ceil(Math.max(buffer.width, buffer.height) / 1000),
-        );
-        const sample = document.createElement("canvas");
-        sample.width = Math.max(1, Math.ceil(buffer.width / sampleScale));
-        sample.height = Math.max(1, Math.ceil(buffer.height / sampleScale));
-        const sampleContext = sample.getContext("2d");
-
-        let bounds = {
-          x: 0,
-          y: 0,
-          width: buffer.width,
-          height: buffer.height,
-        };
-        if (sampleContext) {
-          sampleContext.drawImage(buffer, 0, 0, sample.width, sample.height);
-          const raw = findContentBounds(
-            sampleContext,
-            sample.width,
-            sample.height,
-            isDarkMode,
-          );
-          if (
-            raw.x !== 0 ||
-            raw.y !== 0 ||
-            raw.width !== sample.width ||
-            raw.height !== sample.height
-          ) {
-            const scaleX = buffer.width / sample.width;
-            const scaleY = buffer.height / sample.height;
-            const pad = 8;
-            const x = Math.max(0, Math.floor(raw.x * scaleX) - pad);
-            const y = Math.max(0, Math.floor(raw.y * scaleY) - pad);
-            const right = Math.min(
-              buffer.width,
-              Math.ceil((raw.x + raw.width) * scaleX) + pad,
-            );
-            const bottom = Math.min(
-              buffer.height,
-              Math.ceil((raw.y + raw.height) * scaleY) + pad,
-            );
-            bounds = { x, y, width: right - x, height: bottom - y };
+        // Warm adjacent pages after the current one is visible so page turns
+        // are a cheap blit instead of a fresh render.
+        prefetchTimer = setTimeout(() => {
+          if (cancelled) return;
+          const next = pageNumber + 1 <= pdfDoc.numPages ? pageNumber + 1 : null;
+          const previous = pageNumber - 1 >= 1 ? pageNumber - 1 : null;
+          if (next !== null) {
+            void getPageCanvas(next)
+              .then(() => {
+                if (cancelled) return;
+                const afterNext = pageNumber + 2;
+                if (afterNext <= pdfDoc.numPages) {
+                  void getPageCanvas(afterNext).catch(() => {});
+                }
+                if (previous !== null) {
+                  void getPageCanvas(previous).catch(() => {});
+                }
+              })
+              .catch(() => {});
+          } else if (previous !== null) {
+            void getPageCanvas(previous).catch(() => {});
           }
-        }
-
-        canvas.width = bounds.width;
-        canvas.height = bounds.height;
-        context.drawImage(
-          buffer,
-          bounds.x,
-          bounds.y,
-          bounds.width,
-          bounds.height,
-          0,
-          0,
-          bounds.width,
-          bounds.height,
-        );
+        }, 100);
       } catch (error) {
         if (cancelled) return;
         if (
@@ -246,27 +351,28 @@ export default function PDFViewer({
           return;
         }
         console.error("Error rendering page:", error);
-        onError?.(
+        onErrorRef.current?.(
           error instanceof Error ? error : new Error("Failed to render page"),
         );
       }
     };
 
-    renderPage();
+    void showPage();
 
-    // Cleanup function to cancel render when component unmounts or dependencies change
     return () => {
       cancelled = true;
-      if (renderTaskRef.current) {
+      if (prefetchTimer) clearTimeout(prefetchTimer);
+      const task = pageTaskRef.current.get(pageNumber);
+      if (task) {
         try {
-          renderTaskRef.current.cancel();
-        } catch (e) {
+          task.cancel();
+        } catch {
           // Ignore cancellation errors
         }
-        renderTaskRef.current = null;
+        pageTaskRef.current.delete(pageNumber);
       }
     };
-  }, [pdfDoc, pageNumber, renderScale, onError]);
+  }, [pdfDoc, pageNumber, renderScale]);
 
   // Reset position when page changes
   useEffect(() => {
