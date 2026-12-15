@@ -407,6 +407,12 @@ export default function PDFViewer({
     <div className="flex flex-col w-full h-full relative">
       {/* Controls Overlay - Floating Top */}
       <div className="absolute top-0 left-0 right-0 p-4 flex items-start flex-wrap gap-2 z-10 pointer-events-none">
+        {numPages > 1 && (
+          <div className="pointer-events-none flex items-center bg-secondary/50 rounded-full px-2.5 py-1 border border-border/50 backdrop-blur-sm shadow-sm text-xs font-medium font-mono tabular-nums text-foreground/80 select-none">
+            {pageNumber} / {numPages}
+          </div>
+        )}
+
         {/* Zoom Controls Pill */}
         <div className="pointer-events-auto ml-auto flex items-center max-w-full bg-secondary/50 rounded-full p-1 border border-border/50 backdrop-blur-sm shadow-sm">
           <Button
