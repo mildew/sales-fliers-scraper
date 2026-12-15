@@ -215,9 +215,9 @@ export default function FlyerCard({
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent
           showCloseButton={false}
-          className="w-screen h-[calc(100vh-2rem)] max-w-none gap-0! my-3 overflow-hidden p-0! flex flex-col bg-background/95 backdrop-blur-sm border-none shadow-2xl rounded-xl"
+          className="inset-0 top-0 left-0 translate-x-0 translate-y-0 w-screen h-[100dvh] max-w-none sm:max-w-none gap-0! m-0 overflow-hidden p-0! flex flex-col bg-background/95 backdrop-blur-sm border-none shadow-none rounded-none"
         >
-          <div className="px-5 py-3.5 border-b border-border/60 flex items-center gap-4 bg-background/70 backdrop-blur-md z-10 sticky top-0">
+          <div className="px-4 py-2 border-b border-border/60 flex items-center gap-4 bg-background/70 backdrop-blur-md z-10">
             <DialogTitle className="text-base font-semibold tracking-tight text-foreground/90 truncate flex-1">
               {title}
             </DialogTitle>
@@ -238,7 +238,7 @@ export default function FlyerCard({
               </Button>
             </DialogClose>
           </div>
-          <div className="h-[calc(100vh-10rem)]">
+          <div className="flex-1 min-h-0">
             {pdfSource ? (
               <PDFViewer
                 file={pdfSource}
