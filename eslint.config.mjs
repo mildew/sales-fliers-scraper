@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Recipe Fren was extracted without a lint config; its files are kept as-is.
+    "recipe/**",
+    "tailwind.config.js",
   ]),
 ]);
 

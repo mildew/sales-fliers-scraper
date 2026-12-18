@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@config "../tailwind.config.js";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -41,6 +42,12 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-green: var(--green);
+  --color-green-foreground: var(--green-foreground);
 }
 
 :root {
@@ -89,6 +96,13 @@
   --sidebar-accent-foreground: oklch(0.3 0.015 260);
   --sidebar-border: oklch(0.91 0.006 260);
   --sidebar-ring: oklch(0.5 0.2 270);
+
+  --success: oklch(0.55 0.15 150);
+  --success-foreground: oklch(0.98 0.01 150);
+  --warning: oklch(0.75 0.135 78);
+  --warning-foreground: oklch(0.17 0.03 78);
+  --green: oklch(0.58 0.17 150);
+  --green-foreground: oklch(0.98 0.01 150);
 }
 
 .dark {
@@ -136,6 +150,13 @@
   --sidebar-accent-foreground: oklch(0.92 0.005 260);
   --sidebar-border: oklch(0.26 0.015 260);
   --sidebar-ring: oklch(0.68 0.22 270);
+
+  --success: oklch(0.71 0.15 150);
+  --success-foreground: oklch(0.17 0.03 150);
+  --warning: oklch(0.83 0.135 78);
+  --warning-foreground: oklch(0.17 0.03 78);
+  --green: oklch(0.77 0.2124 148.67);
+  --green-foreground: oklch(0.17 0.03 150);
 }
 
 @layer base {
@@ -185,4 +206,554 @@
   ::-webkit-scrollbar-thumb:hover {
     @apply bg-muted-foreground/30;
   }
+}
+.bg-grid-slate-100 {
+  background-image:
+    linear-gradient(to right, #f1f5f910 1px, transparent 1px),
+    linear-gradient(to bottom, #f1f5f910 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.bg-grid-slate-700 {
+  background-image:
+    linear-gradient(to right, #334155 1px, transparent 1px),
+    linear-gradient(to bottom, #334155 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+@layer utilities {
+  .bg-grid-slate-100 {
+    background-image:
+      linear-gradient(to right, #f1f5f910 1px, transparent 1px),
+      linear-gradient(to bottom, #f1f5f910 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  .bg-grid-slate-700 {
+    background-image:
+      linear-gradient(to right, #334155 1px, transparent 1px),
+      linear-gradient(to bottom, #334155 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px; /* Thinner width of the scrollbar */
+  height: 8px; /* Thinner height of the scrollbar (for horizontal scrolling) */
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: var(--scrollbar-track); /* Background of the track */
+  border-radius: 5px; /* Round edges for the track */
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb); /* Background of the thumb */
+  border-radius: 5px; /* Round edges for the thumb */
+  border: 2px solid var(--scrollbar-track); /* Optional: border around the thumb */
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover); /* Change thumb color on hover */
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:active {
+  background: var(--scrollbar-thumb-active); /* Change thumb color when active */
+}
+
+/* Firefox scrollbar styles */
+.custom-scrollbar {
+  scrollbar-width: thin; /* Thin scrollbar */
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); /* Thumb and track color */
+}
+
+/* Define colors for the scrollbar */
+:root {
+  --scrollbar-track: rgba(255, 255, 255, 0); /* Track color */
+  --scrollbar-thumb: rgba(238, 237, 237, 0.2); /* Thumb color */
+  --scrollbar-thumb-hover: rgba(185, 185, 185, 0.877); /* Thumb color on hover */
+  --scrollbar-thumb-active: rgba(185, 185, 185, 0.877); /* Thumb color when active */
+}
+
+/* Firefox
+ {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) !important;
+}
+
+/* Chrome, Edge and Safari */
+/* *::-webkit-scrollbar {
+  width: 10px;
+  width: 10px;
+}
+
+*::-webkit-scrollbar-corner {
+  background-color: var(--scrollbar-track) !important;
+  border: 1px solid var(--scrollbar-track) !important;
+}
+
+*::-webkit-scrollbar-track {
+  background-color: var(--scrollbar-track) !important;
+}
+
+*::-webkit-scrollbar-track {
+  background-color: var(--scrollbar-track-hover) !important;
+}
+
+*::-webkit-scrollbar-track:active {
+  background-color: var(--scrollbar-track-active) !important;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb) !important;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover) !important;
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background-color: var(--scrollbar-thumb-active) !important;
+} */
+/* Define scrollbar track */
+/* Scrollbar styles for RecipeDetailsDialog */
+.recipe-dialog-scrollable {
+  --scrollbar-track: rgba(0, 0, 0, 0.1);
+  --scrollbar-thumb: rgba(0, 0, 0, 0.2);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+.recipe-dialog-scrollable::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+  display: block !important;
+}
+
+.recipe-dialog-scrollable::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 4px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.recipe-dialog-scrollable::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+.recipe-dialog-scrollable::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+  border-radius: 4px;
+  margin: 4px 0;
+}
+
+/* Dark mode support */
+.dark .recipe-dialog-scrollable {
+  --scrollbar-track: rgba(255, 255, 255, 0.1);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.2);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.3);
+}
+.react-pdf__Page__textContent {
+  border-radius: 6px;
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideInFadeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slide-in-fade-in {
+  animation: slideInFadeIn 0.5s ease-in-out forwards;
+}
+
+@keyframes fadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 600ms ease-in-out;
+}
+.animate-fade-in-fast {
+  animation: fadeIn 350ms ease;
+}
+.animate-fade-out-fast {
+  animation: fadeOut 600ms ease-in-out;
+}
+
+.animate-fade-out {
+  animation: fadeOut 0.4444s ease-in-out;
+}
+
+@keyframes electricity {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.electricity {
+  animation: electricity 2s linear infinite;
+}
+
+.zoom-tooltip-enter {
+  transform: scale(0);
+}
+
+.zoom-tooltip-enter-active {
+  transform: scale(1);
+  transition: transform 200ms ease-in-out;
+}
+
+.zoom-tooltip-exit {
+  transform: scale(1);
+}
+
+.zoom-tooltip-exit-active {
+  transform: scale(0);
+  transition: transform 200ms ease-in-out;
+}
+
+.toast-enter {
+  opacity: 0;
+  transform: scale(0.9);
+}
+
+.toast-enter-active {
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity 200ms,
+    transform 200ms;
+}
+
+.toast-exit {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.toast-exit-active {
+  opacity: 0;
+  transform: scale(0.9);
+  transition:
+    opacity 200ms,
+    transform 200ms;
+}
+
+.scrollable-container {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+
+/* Only show grab cursor when content is scrollable */
+.scrollable-container.is-scrollable {
+  cursor: grab;
+}
+
+.scrollable-container.is-scrollable:active {
+  cursor: grabbing;
+}
+
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.3);
+  border-radius: 3px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.5);
+}
+
+@keyframes gradient {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.animate-gradient {
+  animation: gradient 15s ease infinite;
+}
+
+@keyframes heartbeat {
+  0% {
+    transform: scale(1);
+  }
+  25% {
+    transform: scale(1.15);
+  }
+  50% {
+    transform: scale(1);
+  }
+  75% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-heartbeat {
+  animation: heartbeat 4.444s ease-in-out infinite;
+}
+
+@layer utilities {
+  .transition-colors {
+    transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: 150ms;
+  }
+}
+
+@keyframes bounceCount {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  25% {
+    transform: scale(1.2);
+  }
+  50% {
+    transform: scale(0.9);
+  }
+  75% {
+    transform: scale(1.1);
+  }
+}
+
+.remaining-count {
+  transition: color 0.3s ease;
+  display: inline-block;
+}
+
+.remaining-count.changing {
+  animation: bounceCount 0.4s ease;
+  color: hsl(var(--primary));
+}
+
+@keyframes thumbClick {
+  0% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+.animate-thumb-click:active {
+  animation: thumbClick 0.3s ease-in-out;
+}
+
+/* Page enter animation (was framer-motion) */
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(13px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-enter {
+  animation: enter 0.444s ease-in-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-enter {
+    animation: none;
+  }
+}
+
+/* Favourites list: a fast, top-down stagger. Deliberately no scale — the old
+   `fadeIn` keyframe animated scale(0) -> scale(2), so the whole list ballooned to
+   double size and then snapped back when the animation ended. */
+@keyframes list-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.stagger-in {
+  animation: list-item-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stagger-in {
+    animation: none;
+  }
+}
+/* ── Halo toast (src/components/ui/halo-toast.tsx) ─────────────────────────
+   The cult-ui registry item drives these three flourishes with `motion/react`.
+   They are re-expressed here as plain CSS so the toast adds no animation
+   library: a travelling rim highlight, the drifting rim blobs, and the
+   per-glyph text stagger (delay set inline per character). Every animation is
+   switched off under `prefers-reduced-motion: reduce`, which is also what the
+   component's `usePrefersReducedMotion` reads to skip the glyph split. */
+
+/* Travelling highlight: a 184×32 pill that loops once around the card's
+   rounded-rect offset path (5.25s, same as the registry item's rAF clock).
+   0%/100% are the same point on a closed path, so the loop is seamless. */
+@keyframes halo-trail-travel {
+  from { offset-distance: 0%; }
+  to { offset-distance: 100%; }
+}
+
+.halo-trail {
+  offset-distance: 0%;
+  border-radius: 999px;
+  animation: halo-trail-travel 5250ms linear infinite;
+}
+
+/* Rim blobs: three blurred gradients drifting along the bottom edge. Base
+   `left` is the animation's first keyframe, so `animation: none` (reduced
+   motion) parks them exactly where the registry item's zero-duration
+   `motion.animate` call would have. */
+@keyframes halo-blob-primary {
+  0%, 100% { left: -5%; }
+  50% { left: 75%; }
+}
+@keyframes halo-blob-secondary {
+  0%, 100% { left: 65%; }
+  50% { left: 10%; }
+}
+@keyframes halo-blob-tertiary {
+  0%, 100% { left: 25%; }
+  50% { left: 55%; }
+}
+
+.halo-blob {
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.halo-blob-primary {
+  left: -5%;
+  animation-name: halo-blob-primary;
+  animation-duration: 6s;
+}
+
+.halo-blob-secondary {
+  left: 65%;
+  animation-name: halo-blob-secondary;
+  animation-duration: 5s;
+}
+
+.halo-blob-tertiary {
+  left: 25%;
+  animation-name: halo-blob-tertiary;
+  animation-duration: 4s;
+}
+
+/* Per-glyph fade. `both` holds opacity at 0 during the inline `animation-delay`
+   and at 1 afterwards. */
+@keyframes halo-glyph-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.halo-glyph {
+  display: inline;
+  animation: halo-glyph-in 160ms ease-out both;
+}
+
+/* Card materialise — the 2025 "liquid glass" enter (iOS 26): the surface
+   resolves out of a blur rather than sliding. Deliberately no translate: sonner
+   already slides the list item 400ms, so a second offset would double the
+   movement. 460ms is one gesture, and the per-glyph fade still runs on top.
+   Applies to every polished toast (PolishedToastSurface), not just the build
+   notice — a notification surface should arrive the same way everywhere. */
+@keyframes halo-card-in {
+  from {
+    opacity: 0;
+    transform: scale(0.965);
+    filter: blur(7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.halo-card-in {
+  animation: halo-card-in 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .halo-trail,
+  .halo-blob-primary,
+  .halo-blob-secondary,
+  .halo-blob-tertiary,
+  .halo-glyph,
+  .halo-card-in {
+    animation: none;
+  }
+}
+
+/* Sonner host chrome for polished custom toasts. Keep sonner's slide/height
+   animation, drop the host opacity premultiply flash, and let the card own its
+   own transitions. Scoped to `polished-sonner` so ordinary toasts are
+   untouched. */
+[data-sonner-toaster].polished-sonner [data-sonner-toast] {
+  transition: transform 400ms, height 400ms, box-shadow 200ms;
+}
+[data-sonner-toaster].polished-sonner [data-sonner-toast][data-mounted="true"]:not([data-removed="true"]) {
+  opacity: 1 !important;
+}
+[data-sonner-toaster].polished-sonner [data-sonner-toast][data-removed="true"][data-front="true"] {
+  transition: transform 400ms, opacity 200ms;
+}
+[data-sonner-toaster].polished-sonner [data-sonner-toast] > * {
+  transition: none !important;
 }

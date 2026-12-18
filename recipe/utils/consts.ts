@@ -1,0 +1,3 @@
+const MAX_FAVORITES = 4444
+
+export { MAX_FAVORITES }

@@ -7,6 +7,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2 } from "lucide-react";
 import ShoppingList from "@/app/components/ShoppingList";
+import RecipeFren from "@/recipe/RecipeFren";
 import { idbGet, idbSet } from "@/lib/idb";
 
 interface ScrapeResult {
@@ -502,7 +503,7 @@ export default function HomeContent() {
               Grocery Deals/List
             </h1>
             <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed max-w-lg">
-              Deals &amp; shopping list, together.
+              Deals, shopping list &amp; recipes, together.
             </p>
           </div>
           <div className="ml-4 shrink-0">
@@ -548,6 +549,23 @@ export default function HomeContent() {
                 <path d="M16 10a4 4 0 0 1-8 0" />
               </svg>
               Shopping List
+            </TabsTrigger>
+            <TabsTrigger value="recipes" className="flex items-center gap-1.5">
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
+                <path d="M7 2v20" />
+                <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+              </svg>
+              Recipes
             </TabsTrigger>
           </TabsList>
 
@@ -760,6 +778,10 @@ export default function HomeContent() {
 
           <TabsContent value="list" className="mt-0">
             <ShoppingList />
+          </TabsContent>
+
+          <TabsContent value="recipes" className="mt-0">
+            <RecipeFren />
           </TabsContent>
         </Tabs>
       </div>
