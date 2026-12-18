@@ -573,8 +573,8 @@ export default function HomeContent() {
             <section>
               <div className="rounded-2xl border border-border/60 bg-card overflow-hidden">
                 {/* Header bar */}
-                <div className="border-b border-border/60 px-5 py-4 flex items-center justify-between gap-4">
-                  <div>
+                <div className="border-b border-border/60 px-5 py-4 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                  <div className="min-w-0">
                     <h2 className="text-lg font-semibold tracking-tight text-card-foreground">
                       Available Flyers by Store
                     </h2>
@@ -584,7 +584,7 @@ export default function HomeContent() {
                       </p>
                     )}
                   </div>
-                  <div className="flex flex-col items-end gap-0.5 text-right shrink-0">
+                  <div className="flex flex-col items-start gap-0.5 text-left sm:items-end sm:text-right sm:shrink-0">
                     {lastUpdatedLabel && (
                       <span className="text-[11px] font-medium text-muted-foreground/70 uppercase tracking-wider">
                         {lastUpdatedLabel}
