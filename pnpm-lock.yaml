@@ -69,7 +69,7 @@ importers:
         specifier: ^1.82.0
         version: 1.94.0(@types/react@19.3.4)(react@19.3.1)
       next:
-        specifier: ^16.4.6
+        specifier: ^16.5.3
         version: 16.5.3(@babel/core@7.29.21)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-themes:
         specifier: ^0.4.6
@@ -118,7 +118,7 @@ importers:
         specifier: ^9
         version: 9.39.5(jiti@2.7.0)
       eslint-config-next:
-        specifier: ^16.4.6
+        specifier: ^16.5.3
         version: 16.5.3(@typescript-eslint/parser@8.76.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
       postcss:
         specifier: ^8.5.34
