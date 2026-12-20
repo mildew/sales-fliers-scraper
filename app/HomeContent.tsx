@@ -679,6 +679,7 @@ export default function HomeContent() {
                             description="Main weekly sales flyer from Ashland Food Coop"
                             pdfData={foodCoopResult.pdfData}
                             pdfFileName={foodCoopResult.pdfFileName}
+                            dateRange={foodCoopResult.dateRange}
                             url={foodCoopResult.mainFlyerLink}
                             onPdfError={onPdfError}
                           />

@@ -5,7 +5,7 @@ import {
   ensureDownloadsDir,
   isSectionStale,
 } from "@/lib/cache";
-import { probeAshlandCoop } from "@/lib/probes";
+import { formatCoopDateRange, probeAshlandCoop } from "@/lib/probes";
 
 // Download PDF and return as base64
 async function downloadPdf(url: string): Promise<string | null> {
@@ -30,7 +30,8 @@ function createResponse(
   pdfData?: string | null,
   pdfFileName?: string | null,
   mainFlyerLink?: string | null,
-  error?: string
+  error?: string,
+  dateRange?: string | null
 ) {
   return NextResponse.json(
     {
@@ -40,6 +41,7 @@ function createResponse(
       pdfData: pdfData ? `data:application/pdf;base64,${pdfData}` : null,
       pdfFileName,
       mainFlyerLink,
+      dateRange: dateRange ?? "",
       error,
     },
     error ? { status: 500 } : undefined
@@ -107,7 +109,9 @@ export async function POST() {
       pdfData ? "Successfully downloaded Ashland Food Coop flyer" : "No flyer found",
       pdfData,
       pdfFileName,
-      mainFlyerLink
+      mainFlyerLink,
+      undefined,
+      formatCoopDateRange(mainFlyerLink)
     );
   } catch (error) {
     console.error("API error:", error);

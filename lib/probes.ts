@@ -28,19 +28,45 @@ async function probeFetch(
 // Shop N Kart (weekly) + Ion (monthly) flyers on ashlandshopnkart.com
 // ---------------------------------------------------------------------------
 
+function monthAbbreviation(value: string): string | null {
+  const lower = value.toLowerCase().replace(/\.$/, "");
+  const fullMonths = [
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+  ];
+  const index = fullMonths.findIndex(
+    (month) => month === lower || (lower.length >= 3 && month.startsWith(lower))
+  );
+  return index >= 0 ? MONTH_ABBREVIATIONS[index] : null;
+}
+
 export function extractShopNKartDates(html: string): {
   shopNKartDate: string | null;
   ionDate: string | null;
 } {
-  // Shop N Kart weekly date: "December 3-9 2025"
+  // Shop N Kart weekly date: "Dec. 16-24  2026" (older pages: "December 3-9 2025")
   const weeklyPattern =
-    /(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})-(\d{1,2})\s+(\d{4})/i;
+    /(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(\d{1,2})\s*[-–—]\s*(\d{1,2})(?:\s+(\d{4}))?/i;
   const weeklyMatch = html.match(weeklyPattern);
   let shopNKartDate = null;
   if (weeklyMatch) {
-    const [, month, startDay, endDay] = weeklyMatch;
-    const monthAbbr = month.slice(0, 3);
-    shopNKartDate = `${monthAbbr} ${startDay} – ${monthAbbr} ${endDay}`;
+    const [, month, startDay, endDay, year] = weeklyMatch;
+    const monthAbbr = monthAbbreviation(month);
+    if (monthAbbr) {
+      shopNKartDate = `${monthAbbr} ${startDay} – ${monthAbbr} ${endDay}${
+        year ? `, ${year}` : ""
+      }`;
+    }
   }
 
   // Ion monthly date: "December 2025" from xr_s36 span
@@ -152,6 +178,26 @@ export function extractCoopPdfLinks(html: string): {
 export function extractFilename(url: string): string {
   const urlFileName = url.split("/").pop() || "flyer.pdf";
   return decodeURIComponent(urlFileName);
+}
+
+// Flyer PDFs are named like w3_web_december-16-to-22.pdf under /2026-12/.
+export function formatCoopDateRange(url: string): string {
+  const fileName = extractFilename(url);
+  const match = fileName.match(
+    /([A-Za-z]+)[-_](\d{1,2})[-_]to[-_](\d{1,2})(?:[-_](\d{4}))?\.pdf/i
+  );
+  if (!match) {
+    return "";
+  }
+  const monthAbbr = monthAbbreviation(match[1]);
+  if (!monthAbbr) {
+    return "";
+  }
+  const pathYear = url.match(/\/(\d{4})-\d{2}\//)?.[1];
+  const year = match[4] || pathYear;
+  return `${monthAbbr} ${match[2]} – ${monthAbbr} ${match[3]}${
+    year ? `, ${year}` : ""
+  }`;
 }
 
 export async function probeAshlandCoop(): Promise<{
