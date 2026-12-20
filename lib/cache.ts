@@ -26,6 +26,7 @@ export interface UnifiedCache {
     pdfData: string | null;
     pdfFileName: string | null;
     mainFlyerLink: string | null;
+    dateRange?: string;
     lastUpdated: string;
   };
   albertsons?: {

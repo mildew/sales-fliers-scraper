@@ -59,11 +59,20 @@ export async function POST() {
     console.log("Cache status:", cache ? "exists" : "empty");
 
     // Probe the sales flyer page for the current PDF link (cheap)
-    const { mainFlyerLink, mainFlyerFileName } = await probeAshlandCoop();
+    const { mainFlyerLink, mainFlyerFileName, mainFlyerDateRange } =
+      await probeAshlandCoop();
 
     if (!mainFlyerLink) {
       throw new Error("Failed to find flyer PDF link on the sales-flyer page");
     }
+
+    // Keep the last good date if a future filename/markup change defeats both
+    // the link parser and the generic page-wide parser.
+    const dateRange =
+      mainFlyerDateRange ||
+      formatCoopDateRange(mainFlyerLink) ||
+      cachedCoop?.dateRange ||
+      "";
 
     // Update needed when the flyer filename changed, the section is older
     // than the TTL (flyers are sometimes replaced at the same filename), or
@@ -99,6 +108,7 @@ export async function POST() {
         pdfData,
         pdfFileName,
         mainFlyerLink,
+        dateRange,
         lastUpdated: new Date().toISOString(),
       });
       console.log("Cache updated");
@@ -111,7 +121,7 @@ export async function POST() {
       pdfFileName,
       mainFlyerLink,
       undefined,
-      formatCoopDateRange(mainFlyerLink)
+      dateRange
     );
   } catch (error) {
     console.error("API error:", error);

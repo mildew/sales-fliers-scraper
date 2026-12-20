@@ -25,49 +25,257 @@ async function probeFetch(
 }
 
 // ---------------------------------------------------------------------------
+// Self-healing date-range extraction
+//
+// Store pages change their markup and date wording (e.g. "December 3-9 2025"
+// became "Dec. 16-24  2026"). Rather than one exact regex per store, scan the
+// whole page/filename for any common month-name or numeric range and pick the
+// one closest to today, rejecting stale archive links.
+// ---------------------------------------------------------------------------
+
+const MONTH_ABBREVIATIONS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+const MONTH_FULL_NAMES = [
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+];
+
+const MONTH_NAME_PATTERN =
+  "January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function monthNumber(value: string): number | null {
+  const lower = value.toLowerCase().replace(/\.$/, "");
+  const index = MONTH_FULL_NAMES.findIndex(
+    (month) => month === lower || (lower.length >= 3 && month.startsWith(lower))
+  );
+  return index >= 0 ? index + 1 : null;
+}
+
+function monthAbbreviation(value: string): string | null {
+  const month = monthNumber(value);
+  return month ? MONTH_ABBREVIATIONS[month - 1] : null;
+}
+
+function utcDate(year: number, month: number, day: number): number | null {
+  if (
+    !Number.isInteger(year) ||
+    year < 1990 ||
+    year > 2100 ||
+    month < 1 ||
+    month > 12 ||
+    day < 1
+  ) {
+    return null;
+  }
+  const ms = Date.UTC(year, month - 1, day);
+  const date = new Date(ms);
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+    ? ms
+    : null;
+}
+
+type DateSpan = { start: number; end: number };
+
+function buildDateRange(
+  m1: number,
+  d1: number,
+  m2: number,
+  d2: number,
+  y1: number | null,
+  y2: number | null,
+  now: Date
+): DateSpan | null {
+  const make = (startYear: number, endYear?: number): DateSpan | null => {
+    const wraps = m2 < m1 || (m2 === m1 && d2 < d1);
+    const actualEndYear = endYear ?? (wraps ? startYear + 1 : startYear);
+    const start = utcDate(startYear, m1, d1);
+    const end = utcDate(actualEndYear, m2, d2);
+    if (start === null || end === null || end < start) return null;
+    return { start, end };
+  };
+
+  if (y1 !== null && y2 !== null) return make(y1, y2);
+  if (y1 !== null) return make(y1);
+  if (y2 !== null) {
+    const wraps = m2 < m1 || (m2 === m1 && d2 < d1);
+    return make(wraps ? y2 - 1 : y2, y2);
+  }
+
+  // No year in the text: infer the occurrence nearest to now.
+  const nowMs = now.getTime();
+  const nowYear = now.getUTCFullYear();
+  let best: { span: DateSpan; distance: number } | null = null;
+  for (let year = nowYear - 1; year <= nowYear + 1; year++) {
+    const span = make(year);
+    if (!span) continue;
+    const distance =
+      nowMs >= span.start && nowMs <= span.end
+        ? 0
+        : Math.min(Math.abs(nowMs - span.start), Math.abs(nowMs - span.end));
+    if (!best || distance < best.distance) best = { span, distance };
+  }
+  return best?.span ?? null;
+}
+
+function normalizeDateText(text: string): string {
+  return text
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&ndash;|&#8211;/gi, "–")
+    .replace(/&mdash;|&#8212;/gi, "—");
+}
+
+export interface DateRangeCandidate {
+  label: string;
+  startISO: string;
+  endISO: string;
+  distanceDays: number;
+  index: number;
+}
+
+export function findDateRangeCandidates(
+  text: string,
+  now: Date = new Date(),
+  maxDistanceDays: number = 60
+): DateRangeCandidate[] {
+  const normalized = normalizeDateText(text);
+  const nowMs = now.getTime();
+  const maxDistanceMs = maxDistanceDays * DAY_MS;
+  const candidates: DateRangeCandidate[] = [];
+
+  const add = (
+    index: number,
+    m1: number,
+    d1: number,
+    m2: number,
+    d2: number,
+    y1: number | null,
+    y2: number | null
+  ) => {
+    const span = buildDateRange(m1, d1, m2, d2, y1, y2, now);
+    if (!span) return;
+    const distance =
+      nowMs >= span.start && nowMs <= span.end
+        ? 0
+        : Math.min(Math.abs(nowMs - span.start), Math.abs(nowMs - span.end));
+    if (distance > maxDistanceMs) return;
+    candidates.push({
+      label: `${MONTH_ABBREVIATIONS[m1 - 1]} ${d1} – ${
+        MONTH_ABBREVIATIONS[m2 - 1]
+      } ${d2}, ${new Date(span.end).getUTCFullYear()}`,
+      startISO: new Date(span.start).toISOString().slice(0, 10),
+      endISO: new Date(span.end).toISOString().slice(0, 10),
+      distanceDays: Math.round(distance / DAY_MS),
+      index,
+    });
+  };
+
+  const toYear = (value: string | undefined): number | null => {
+    if (!value) return null;
+    const year = Number(value);
+    return value.length <= 2 ? 2000 + year : year;
+  };
+
+  const monthPattern = new RegExp(
+    `\\b(${MONTH_NAME_PATTERN})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?\\s*(?:[-–—]|\\bto\\b)\\s*(?:(${MONTH_NAME_PATTERN})\\.?\\s+)?(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?\\b`,
+    "gi"
+  );
+  let match: RegExpExecArray | null;
+  while ((match = monthPattern.exec(normalized))) {
+    const m1 = monthNumber(match[1]);
+    const m2 = match[4] ? monthNumber(match[4]) : m1;
+    if (m1 === null || m2 === null) continue;
+    add(
+      match.index,
+      m1,
+      Number(match[2]),
+      m2,
+      Number(match[5]),
+      match[3] ? Number(match[3]) : null,
+      match[6] ? Number(match[6]) : null
+    );
+  }
+
+  const numericPattern =
+    /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\s*(?:[-–—]|\bto\b)\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/gi;
+  while ((match = numericPattern.exec(normalized))) {
+    add(
+      match.index,
+      Number(match[1]),
+      Number(match[2]),
+      Number(match[4]),
+      Number(match[5]),
+      toYear(match[3]),
+      toYear(match[6])
+    );
+  }
+
+  const isoPattern =
+    /\b(\d{4})-(\d{2})-(\d{2})\s*(?:[-–—]|\bto\b)\s*(\d{4})-(\d{2})-(\d{2})\b/gi;
+  while ((match = isoPattern.exec(normalized))) {
+    add(
+      match.index,
+      Number(match[2]),
+      Number(match[3]),
+      Number(match[5]),
+      Number(match[6]),
+      Number(match[1]),
+      Number(match[4])
+    );
+  }
+
+  return candidates.sort(
+    (a, b) => a.distanceDays - b.distanceDays || a.index - b.index
+  );
+}
+
+export function extractBestDateRange(
+  text: string,
+  now: Date = new Date(),
+  maxDistanceDays: number = 60
+): string | null {
+  return findDateRangeCandidates(text, now, maxDistanceDays)[0]?.label ?? null;
+}
+
+// ---------------------------------------------------------------------------
 // Shop N Kart (weekly) + Ion (monthly) flyers on ashlandshopnkart.com
 // ---------------------------------------------------------------------------
 
-function monthAbbreviation(value: string): string | null {
-  const lower = value.toLowerCase().replace(/\.$/, "");
-  const fullMonths = [
-    "january",
-    "february",
-    "march",
-    "april",
-    "may",
-    "june",
-    "july",
-    "august",
-    "september",
-    "october",
-    "november",
-    "december",
-  ];
-  const index = fullMonths.findIndex(
-    (month) => month === lower || (lower.length >= 3 && month.startsWith(lower))
-  );
-  return index >= 0 ? MONTH_ABBREVIATIONS[index] : null;
-}
-
-export function extractShopNKartDates(html: string): {
+export function extractShopNKartDates(
+  html: string,
+  now: Date = new Date()
+): {
   shopNKartDate: string | null;
   ionDate: string | null;
 } {
   // Shop N Kart weekly date: "Dec. 16-24  2026" (older pages: "December 3-9 2025")
-  const weeklyPattern =
-    /(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(\d{1,2})\s*[-–—]\s*(\d{1,2})(?:\s+(\d{4}))?/i;
-  const weeklyMatch = html.match(weeklyPattern);
-  let shopNKartDate = null;
-  if (weeklyMatch) {
-    const [, month, startDay, endDay, year] = weeklyMatch;
-    const monthAbbr = monthAbbreviation(month);
-    if (monthAbbr) {
-      shopNKartDate = `${monthAbbr} ${startDay} – ${monthAbbr} ${endDay}${
-        year ? `, ${year}` : ""
-      }`;
-    }
-  }
+  const shopNKartDate = extractBestDateRange(html, now, 60);
 
   // Ion monthly date: "December 2025" from xr_s36 span
   const monthlyPattern =
@@ -87,7 +295,6 @@ export function extractShopNKartDates(html: string): {
 
   return { shopNKartDate, ionDate };
 }
-
 export async function probeShopNKart(): Promise<{
   shopNKartDate: string | null;
   ionDate: string | null;
@@ -106,8 +313,24 @@ export async function probeShopNKart(): Promise<{
 // Extract date from PDF URL like:
 // https://static.marketofchoice.com/uploads/2025/12/2025-12-05-MoC-Weekly-Specials.pdf
 export function extractMoCDateFromUrl(url: string): string | null {
-  const match = url.match(/(\d{4}-\d{2}-\d{2})-MoC/);
-  return match ? match[1] : null;
+  const isoMatch = url.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  if (isoMatch) {
+    const [year, month, day] = isoMatch.slice(1).map(Number);
+    return utcDate(year, month, day) !== null
+      ? `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`
+      : null;
+  }
+  const slashMatch = url.match(/\b(\d{4})\/(\d{1,2})\/(\d{1,2})\b/);
+  if (slashMatch) {
+    const [year, month, day] = slashMatch.slice(1).map(Number);
+    if (utcDate(year, month, day) !== null) {
+      return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(
+        2,
+        "0"
+      )}`;
+    }
+  }
+  return null;
 }
 
 export async function probeMarketOfChoice(): Promise<{
@@ -181,37 +404,62 @@ export function extractFilename(url: string): string {
 }
 
 // Flyer PDFs are named like w3_web_december-16-to-22.pdf under /2026-12/.
-export function formatCoopDateRange(url: string): string {
+// The exact filename pattern gets relaxed to a readable date string so a rename
+// (e.g. dec-16-22.pdf) still yields a range via the generic parser.
+export function formatCoopDateRange(
+  url: string,
+  now: Date = new Date()
+): string {
   const fileName = extractFilename(url);
-  const match = fileName.match(
-    /([A-Za-z]+)[-_](\d{1,2})[-_]to[-_](\d{1,2})(?:[-_](\d{4}))?\.pdf/i
-  );
-  if (!match) {
-    return "";
-  }
-  const monthAbbr = monthAbbreviation(match[1]);
-  if (!monthAbbr) {
-    return "";
-  }
   const pathYear = url.match(/\/(\d{4})-\d{2}\//)?.[1];
-  const year = match[4] || pathYear;
-  return `${monthAbbr} ${match[2]} – ${monthAbbr} ${match[3]}${
-    year ? `, ${year}` : ""
-  }`;
+  const readable = fileName
+    .replace(/\.pdf$/i, "")
+    .replace(/_+/g, " ")
+    .replace(/([A-Za-z])-/g, "$1 ")
+    .replace(/-([A-Za-z])/g, " $1");
+  const text = `${readable}${pathYear ? ` ${pathYear}` : ""}`;
+  return extractBestDateRange(text, now, 370) ?? "";
 }
 
 export async function probeAshlandCoop(): Promise<{
   mainFlyerLink: string | null;
   mainFlyerFileName: string | null;
+  mainFlyerDateRange: string | null;
 }> {
   const response = await probeFetch(COOP_SALES_URL);
   if (!response || !response.ok) {
-    return { mainFlyerLink: null, mainFlyerFileName: null };
+    return {
+      mainFlyerLink: null,
+      mainFlyerFileName: null,
+      mainFlyerDateRange: null,
+    };
   }
-  const { mainFlyerLink } = extractCoopPdfLinks(await response.text());
+  const html = await response.text();
+  const { mainFlyerLink } = extractCoopPdfLinks(html);
+  const mainFlyerFileName = mainFlyerLink
+    ? extractFilename(mainFlyerLink)
+    : null;
+  let mainFlyerDateRange = mainFlyerLink
+    ? formatCoopDateRange(mainFlyerLink)
+    : "";
+  // If a future filename has no date in it, look only around the flyer
+  // iframe/link for a human-readable range - not the whole site's events.
+  if (!mainFlyerDateRange && mainFlyerLink) {
+    const fileName = extractFilename(mainFlyerLink);
+    const index = html.indexOf(fileName);
+    if (index >= 0) {
+      mainFlyerDateRange =
+        extractBestDateRange(
+          html.slice(Math.max(0, index - 1000), index + 1000),
+          new Date(),
+          60
+        ) ?? "";
+    }
+  }
   return {
     mainFlyerLink,
-    mainFlyerFileName: mainFlyerLink ? extractFilename(mainFlyerLink) : null,
+    mainFlyerFileName,
+    mainFlyerDateRange: mainFlyerDateRange || null,
   };
 }
 
@@ -243,21 +491,6 @@ export interface AlbertsonsPublication {
   pdfFileName: string;
   totalPages: number;
 }
-
-const MONTH_ABBREVIATIONS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
 
 // Build a flyer date range like "Oct 28 – Nov 3, 2026" from the ISO validity
 // timestamps. Only the YYYY-MM-DD prefix is parsed with a regex - reading a
