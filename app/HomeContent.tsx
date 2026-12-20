@@ -370,7 +370,7 @@ export default function HomeContent() {
   }
 
   const storeTabClass =
-    "flex h-full min-h-14 w-full flex-col items-center justify-center gap-1 whitespace-normal rounded-xl border border-border/40 bg-background/40 px-3 py-3 text-center text-sm font-semibold leading-tight text-foreground/70 shadow-none transition-all hover:border-border hover:bg-background hover:text-foreground data-[state=active]:border-border data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-md sm:px-4 sm:text-base";
+    "flex h-full min-h-14 w-full flex-col items-center justify-center gap-1 whitespace-normal rounded-xl border border-border/40 bg-background/40 px-3 py-3 text-center text-[13px] font-semibold leading-tight text-foreground/70 shadow-none transition-all hover:border-border hover:bg-background hover:text-foreground data-[state=active]:border-border data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-md sm:px-4 sm:text-base";
 
   return (
     <div className="min-h-screen py-8 px-3 sm:px-6 lg:px-8">
@@ -470,7 +470,7 @@ export default function HomeContent() {
                   className="flex flex-col"
                 >
                   <div className="px-4 pt-4 sm:px-5 sm:pt-5">
-                    <TabsList className="grid h-auto w-full grid-cols-2 gap-2 rounded-2xl border border-border/60 bg-muted/40 p-2 sm:grid-cols-4">
+                    <TabsList className="grid h-auto w-full auto-rows-fr grid-cols-2 gap-2 rounded-2xl border border-border/60 bg-muted/40 p-2 sm:grid-cols-4">
                       <TabsTrigger
                         value="ashland-food-coop"
                         className={storeTabClass}
