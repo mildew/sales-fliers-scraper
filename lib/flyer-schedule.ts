@@ -1,10 +1,13 @@
 // When a cached flyer needs an update check.
 //
-// A flyer is current until the day before its printed end date; from then on
-// the client checks store markers at most once every 30 minutes for the new
-// flyer (and keeps checking until a new date range appears).
-export const CHECK_INTERVAL_MS = 30 * 60 * 1000;
-export const CHECK_LEAD_MS = 24 * 60 * 60 * 1000;
+// A flyer is current through its printed final day. Starting at 01:00 on the
+// day after that final day, the client checks store markers at most once per
+// hour for the new flyer (and keeps checking until a new date range appears).
+export const CHECK_INTERVAL_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+// First check is 01:00 the day after the final day.
+const CHECK_START_OFFSET_MS = DAY_MS + HOUR_MS;
 
 const MONTH_NAMES = [
   "january",
@@ -79,5 +82,5 @@ export function needsUpdateCheck(
   if (!result?.success || !result.dateRange) return true;
   const endDate = parseFlyerEndDate(result.dateRange, new Date(now));
   if (endDate === null) return true;
-  return now >= endDate - CHECK_LEAD_MS;
+  return now >= endDate + CHECK_START_OFFSET_MS;
 }

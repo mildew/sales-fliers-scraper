@@ -303,9 +303,9 @@ export default function HomeContent() {
     }
   };
 
-  // Only flyers within a day of their end date need checking; throttle those
-  // checks to once per 30 minutes (persisted across reloads) and keep checking
-  // until a new date range appears.
+  // Only flyers past their final day need checking (first check 01:00 the
+  // next day); throttle those checks to once per hour (persisted across
+  // reloads) and keep checking until a new date range appears.
   const runScheduledCheck = async () => {
     const now = Date.now();
     const cached = await Promise.all(STORES.map(getCachedResult));
@@ -331,7 +331,7 @@ export default function HomeContent() {
   };
 
   // Paint cached flyers instantly, fetch only stores with no cache, and check
-  // again every 30 minutes once a flyer is near its final day.
+  // again every hour once a flyer is past its final day.
   useEffect(() => {
     const loadAll = async () => {
       setIsLoadingFlyers(true);
