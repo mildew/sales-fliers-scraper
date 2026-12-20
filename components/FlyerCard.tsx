@@ -230,7 +230,7 @@ export default function FlyerCard({
               <Button
                 variant="secondary"
                 size="icon"
-                className="h-9 w-9 shrink-0 rounded-full shadow-sm hover:bg-accent"
+                className="hidden h-9 w-9 shrink-0 rounded-full shadow-sm hover:bg-accent sm:inline-flex"
                 aria-label="Close flyer"
                 title="Close (Esc)"
               >
@@ -244,6 +244,7 @@ export default function FlyerCard({
                 file={pdfSource}
                 onDocumentLoadSuccess={onDocumentLoadSuccess}
                 onError={onPdfError}
+                onClose={() => setIsOpen(false)}
               />
             ) : (
               <div className="text-center py-8 text-muted-foreground">

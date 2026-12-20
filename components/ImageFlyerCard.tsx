@@ -314,7 +314,7 @@ export default function ImageFlyerCard({
               <Button
                 variant="secondary"
                 size="icon"
-                className="h-9 w-9 shrink-0 rounded-full shadow-sm hover:bg-accent"
+                className="hidden h-9 w-9 shrink-0 rounded-full shadow-sm hover:bg-accent sm:inline-flex"
                 aria-label="Close flyer"
                 title="Close (Esc)"
               >
@@ -338,8 +338,8 @@ export default function ImageFlyerCard({
                 scale > 1 ? (isDragging ? "grabbing" : "grab") : "default",
             }}
           >
-            {/* Floating zoom status and reset */}
-            <div className="absolute top-3 left-3 right-3 flex items-start justify-between gap-2 z-10 pointer-events-none">
+            {/* Desktop floating zoom status and reset */}
+            <div className="hidden sm:flex absolute top-3 left-3 right-3 items-start justify-between gap-2 z-10 pointer-events-none">
               <div className="pointer-events-auto flex items-center gap-1 bg-secondary/50 rounded-full p-1 border border-border/50 backdrop-blur-sm shadow-sm">
                 <div className="flex items-center justify-center min-w-10 px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground select-none">
                   {Math.round(scale * 100)}%
@@ -381,6 +381,40 @@ export default function ImageFlyerCard({
                 Flyer not available
               </div>
             )}
+          </div>
+
+          {/* Mobile controls: bottom bar so nothing covers the flyer */}
+          <div className="sm:hidden flex items-center justify-between gap-2 px-3 py-2 border-t border-border/60 bg-background/80 backdrop-blur-md z-10">
+            <div className="flex items-center gap-1 bg-secondary/50 rounded-full p-1 border border-border/50">
+              <div className="flex min-w-10 items-center justify-center px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground select-none">
+                {Math.round(scale * 100)}%
+              </div>
+              <div className="w-px h-4 bg-border mx-0.5" />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="hover:bg-accent"
+                onClick={handleReset}
+                disabled={scale === 1 && position.x === 0 && position.y === 0}
+                title="Reset Zoom"
+                aria-label="Reset Zoom"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span className="sr-only">Reset</span>
+              </Button>
+            </div>
+            <DialogClose asChild>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-9 rounded-full gap-1 px-3 shadow-sm hover:bg-accent"
+                aria-label="Close flyer"
+                title="Close flyer"
+              >
+                <X className="h-4 w-4" />
+                Close
+              </Button>
+            </DialogClose>
           </div>
         </DialogContent>
       </Dialog>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import FlyerCard from "@/components/FlyerCard";
 import ImageFlyerCard from "@/components/ImageFlyerCard";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -73,6 +74,23 @@ interface FlyerCheck {
 }
 
 export default function HomeContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const pageTab = pathname.startsWith("/recipes")
+    ? "recipes"
+    : searchParams.get("tab") === "list"
+      ? "list"
+      : "deals";
+  const handlePageTabChange = (value: string) => {
+    if (value === "recipes") {
+      router.push("/recipes");
+    } else if (value === "list") {
+      router.push("/?tab=list");
+    } else {
+      router.push("/");
+    }
+  };
   const [activeStoreTab, setActiveStoreTab] = useState("ashland-food-coop");
   const [isLoadingFlyers, setIsLoadingFlyers] = useState(false);
   const [foodCoopResult, setFoodCoopResult] = useState<ScrapeResult | null>(
@@ -511,8 +529,12 @@ export default function HomeContent() {
           </div>
         </header>
 
-        {/* Page Tabs: Deals / Shopping List */}
-        <Tabs defaultValue="deals" className="flex flex-col">
+        {/* Page Tabs: Deals / Shopping List / Recipes */}
+        <Tabs
+          value={pageTab}
+          onValueChange={handlePageTabChange}
+          className="flex flex-col"
+        >
           <TabsList className="w-fit mb-6">
             <TabsTrigger value="deals" className="flex items-center gap-1.5">
               <svg
@@ -615,15 +637,22 @@ export default function HomeContent() {
                     {/* Four store tabs no longer fit on one row on phones and
                         the card clips overflow, so let the list wrap instead
                         of scrolling the last store out of reach. */}
-                    <TabsList className="h-auto w-fit max-w-full flex-wrap gap-1">
-                      <TabsTrigger value="ashland-food-coop">
+                    <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4">
+                      <TabsTrigger value="ashland-food-coop" className="px-2 sm:px-3">
                         Ashland Food Coop
                       </TabsTrigger>
-                      <TabsTrigger value="shop-n-kart">Shop N Kart</TabsTrigger>
-                      <TabsTrigger value="market-of-choice">
+                      <TabsTrigger value="shop-n-kart" className="px-2 sm:px-3">
+                        Shop N Kart
+                      </TabsTrigger>
+                      <TabsTrigger
+                        value="market-of-choice"
+                        className="px-2 sm:px-3"
+                      >
                         Market of Choice
                       </TabsTrigger>
-                      <TabsTrigger value="albertsons">Albertsons</TabsTrigger>
+                      <TabsTrigger value="albertsons" className="px-2 sm:px-3">
+                        Albertsons
+                      </TabsTrigger>
                     </TabsList>
                   </div>
 

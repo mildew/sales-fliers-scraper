@@ -31,6 +31,7 @@ const useRecipeSearch = () => {
   const [isFavoritesLoading, setIsFavoritesLoading] = useState(false)
   const pendingRemovals = useRef(new Set())
   const pendingAdditions = useRef(new Set())
+  const requestedQRef = useRef(null)
 
   const [pendingRequests, setPendingRequests] = useState(new Set())
 
@@ -38,6 +39,7 @@ const useRecipeSearch = () => {
 
   const searchRecipes = useCallback(
     async (e, q, selectedHealth, excludedIngredients, selectedMealType) => {
+      if (q) requestedQRef.current = q.trim()
       if (setShowSuggestions) {
         setShowSuggestions(false)
       }
@@ -128,6 +130,16 @@ const useRecipeSearch = () => {
     },
     [],
   )
+
+  // A shared /recipes?q=... link should run the search, not just prefill the box.
+  // The ref stops the effect re-firing after searchRecipes writes the same q back.
+  useEffect(() => {
+    const q = searchParams?.get('q')?.trim()
+    if (!q || requestedQRef.current === q) return
+    requestedQRef.current = q
+    setInput(q)
+    void searchRecipes(null, q)
+  }, [searchParams, searchRecipes])
 
   const debouncedAddItemsFirebase = debounce(async () => {
     if (pendingAdditions.current.size === 0) return
