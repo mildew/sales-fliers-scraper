@@ -244,7 +244,6 @@ export default function FlyerCard({
                 file={pdfSource}
                 onDocumentLoadSuccess={onDocumentLoadSuccess}
                 onError={onPdfError}
-                onClose={() => setIsOpen(false)}
               />
             ) : (
               <div className="text-center py-8 text-muted-foreground">

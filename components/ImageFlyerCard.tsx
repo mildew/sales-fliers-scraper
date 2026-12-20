@@ -338,7 +338,7 @@ export default function ImageFlyerCard({
                 scale > 1 ? (isDragging ? "grabbing" : "grab") : "default",
             }}
           >
-            {/* Floating zoom status and Close */}
+            {/* Floating zoom status and reset */}
             <div className="absolute top-3 left-3 right-3 flex items-start justify-between gap-2 z-10 pointer-events-none">
               <div className="pointer-events-auto flex items-center gap-1 bg-secondary/50 rounded-full p-1 border border-border/50 backdrop-blur-sm shadow-sm">
                 <div className="flex items-center justify-center min-w-10 px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground select-none">
@@ -357,18 +357,6 @@ export default function ImageFlyerCard({
                   <span className="sr-only">Reset</span>
                 </Button>
               </div>
-              <DialogClose asChild>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="pointer-events-auto h-8 rounded-full gap-1 px-3 shadow-sm hover:bg-accent"
-                  aria-label="Close flyer"
-                  title="Close flyer (Esc)"
-                >
-                  <X className="h-4 w-4" />
-                  Close
-                </Button>
-              </DialogClose>
             </div>
 
             {imageData ? (
