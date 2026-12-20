@@ -4,14 +4,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { pdfjsLib } from "@/lib/pdfjs";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import { Button } from "@/components/ui/button";
-import {
-  ZoomIn,
-  ZoomOut,
-  RotateCcw,
-  ChevronLeft,
-  ChevronRight,
-  X,
-} from "lucide-react";
+import { RotateCcw, ChevronLeft, ChevronRight, X } from "lucide-react";
 
 interface PDFViewerProps {
   file: string;
@@ -180,14 +173,41 @@ export default function PDFViewer({
   const [viewScale, setViewScale] = useState<number>(1); // Visual zoom scale
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const pageCacheRef = useRef<Map<number, HTMLCanvasElement>>(new Map());
   const pagePromiseRef = useRef<Map<number, Promise<HTMLCanvasElement>>>(
     new Map(),
   );
   const pageTaskRef = useRef<Map<number, PdfRenderTask>>(new Map());
-  const pointerDownRef = useRef<{ x: number; y: number } | null>(null);
+  const positionRef = useRef(position);
+  const scaleRef = useRef(viewScale);
+  const pointerDownRef = useRef<{
+    pointerId: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const panRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
+  const pinchRef = useRef<{
+    pointerIds: [number, number];
+    startDistance: number;
+    startScale: number;
+    startMidX: number;
+    startMidY: number;
+    startPosX: number;
+    startPosY: number;
+  } | null>(null);
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const movedRef = useRef(false);
+
+  useEffect(() => {
+    scaleRef.current = viewScale;
+    positionRef.current = position;
+  }, [viewScale, position]);
 
   // Latest callbacks without re-running the load/render effects on parent renders.
   const onDocumentLoadSuccessRef = useRef(onDocumentLoadSuccess);
@@ -376,6 +396,7 @@ export default function PDFViewer({
 
   // Reset position when page changes
   useEffect(() => {
+    positionRef.current = { x: 0, y: 0 };
     setPosition({ x: 0, y: 0 });
   }, [pageNumber]);
 
@@ -389,21 +410,9 @@ export default function PDFViewer({
   const previousPage = () => changePage(-1);
   const nextPage = () => changePage(1);
 
-  const handleZoomIn = useCallback(() => {
-    setViewScale((prev) => Math.min(prev + 0.2, 5));
-  }, []);
-
-  const handleZoomOut = useCallback(() => {
-    setViewScale((prev) => {
-      const newScale = Math.max(prev - 0.2, 0.5);
-      if (newScale <= 1) {
-        setPosition({ x: 0, y: 0 });
-      }
-      return newScale;
-    });
-  }, []);
-
   const handleReset = useCallback(() => {
+    scaleRef.current = 1;
+    positionRef.current = { x: 0, y: 0 };
     setViewScale(1);
     setPosition({ x: 0, y: 0 });
   }, []);
@@ -419,93 +428,174 @@ export default function PDFViewer({
       const zoomStep =
         Math.sign(normalizedDelta) *
         Math.min(Math.abs(normalizedDelta) * 0.4, 0.5);
-      setViewScale((prev) => {
-        const newScale = Math.max(0.5, Math.min(prev - zoomStep, 5));
-        if (newScale <= 1 && prev > 1) {
-          setPosition({ x: 0, y: 0 });
-        }
-        return newScale;
-      });
+      const prev = scaleRef.current;
+      const newScale = Math.max(0.5, Math.min(prev - zoomStep, 5));
+      scaleRef.current = newScale;
+      setViewScale(newScale);
+      if (
+        newScale <= 1 &&
+        (positionRef.current.x !== 0 || positionRef.current.y !== 0)
+      ) {
+        positionRef.current = { x: 0, y: 0 };
+        setPosition({ x: 0, y: 0 });
+      }
     };
 
     container.addEventListener("wheel", onWheel, { passive: false });
     return () => container.removeEventListener("wheel", onWheel);
   }, []);
 
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      pointerDownRef.current = { x: e.clientX, y: e.clientY };
-      movedRef.current = false;
-      if (viewScale > 1) {
-        setIsDragging(true);
-        setDragStart({ x: e.clientX - position.x, y: e.clientY - position.y });
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (
+        (e.target as HTMLElement).closest(
+          "button, a, input, textarea, select, [data-pan-ignore]",
+        )
+      ) {
+        return;
+      }
+      const pointers = pointersRef.current;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      e.currentTarget.setPointerCapture(e.pointerId);
+
+      if (pointers.size === 1) {
+        pointerDownRef.current = {
+          pointerId: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+        };
+        movedRef.current = false;
+        if (scaleRef.current > 1) {
+          panRef.current = {
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            originX: positionRef.current.x,
+            originY: positionRef.current.y,
+          };
+          setIsDragging(true);
+        }
+      } else if (pointers.size === 2) {
+        movedRef.current = true;
+        pointerDownRef.current = null;
+        panRef.current = null;
+        setIsDragging(false);
+        const [[idA, a], [idB, b]] = [...pointers.entries()];
+        pinchRef.current = {
+          pointerIds: [idA, idB],
+          startDistance: Math.max(Math.hypot(b.x - a.x, b.y - a.y), 1),
+          startScale: scaleRef.current,
+          startMidX: (a.x + b.x) / 2,
+          startMidY: (a.y + b.y) / 2,
+          startPosX: positionRef.current.x,
+          startPosY: positionRef.current.y,
+        };
       }
     },
-    [viewScale, position],
+    [],
   );
 
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent) => {
-      if (pointerDownRef.current) {
-        const dx = e.clientX - pointerDownRef.current.x;
-        const dy = e.clientY - pointerDownRef.current.y;
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const pointers = pointersRef.current;
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      const pinch = pinchRef.current;
+      if (pinch) {
+        const a = pointers.get(pinch.pointerIds[0]);
+        const b = pointers.get(pinch.pointerIds[1]);
+        if (a && b) {
+          const dist = Math.max(Math.hypot(b.x - a.x, b.y - a.y), 1);
+          const nextScale = Math.max(
+            0.5,
+            Math.min((pinch.startScale * dist) / pinch.startDistance, 5),
+          );
+          const midX = (a.x + b.x) / 2;
+          const midY = (a.y + b.y) / 2;
+          scaleRef.current = nextScale;
+          setViewScale(nextScale);
+          if (nextScale <= 1) {
+            positionRef.current = { x: 0, y: 0 };
+            setPosition({ x: 0, y: 0 });
+          } else {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const ratio = nextScale / pinch.startScale;
+            const nextPosition = {
+              x: midX - cx - ratio * (pinch.startMidX - cx - pinch.startPosX),
+              y: midY - cy - ratio * (pinch.startMidY - cy - pinch.startPosY),
+            };
+            positionRef.current = nextPosition;
+            setPosition(nextPosition);
+          }
+        }
+        return;
+      }
+
+      const pan = panRef.current;
+      if (pan && pan.pointerId === e.pointerId) {
+        const dx = e.clientX - pan.startX;
+        const dy = e.clientY - pan.startY;
+        if (dx * dx + dy * dy > 100) movedRef.current = true;
+        const nextPosition = { x: pan.originX + dx, y: pan.originY + dy };
+        positionRef.current = nextPosition;
+        setPosition(nextPosition);
+        return;
+      }
+
+      const down = pointerDownRef.current;
+      if (down && down.pointerId === e.pointerId) {
+        const dx = e.clientX - down.x;
+        const dy = e.clientY - down.y;
         if (dx * dx + dy * dy > 100) movedRef.current = true;
       }
-      if (isDragging && viewScale > 1) {
-        setPosition({
-          x: e.clientX - dragStart.x,
-          y: e.clientY - dragStart.y,
-        });
-      }
     },
-    [isDragging, dragStart, viewScale],
+    [],
   );
 
-  const handleMouseUp = useCallback(() => {
-    pointerDownRef.current = null;
-    setIsDragging(false);
-  }, []);
-
-  const handleTouchStart = useCallback(
-    (e: React.TouchEvent) => {
-      if (e.touches.length !== 1) return;
-      const touch = e.touches[0];
-      pointerDownRef.current = { x: touch.clientX, y: touch.clientY };
-      movedRef.current = false;
-      if (viewScale > 1) {
-        setIsDragging(true);
-        setDragStart({
-          x: touch.clientX - position.x,
-          y: touch.clientY - position.y,
-        });
+  const handlePointerEnd = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const pointers = pointersRef.current;
+      pointers.delete(e.pointerId);
+      if (pointerDownRef.current?.pointerId === e.pointerId) {
+        pointerDownRef.current = null;
+      }
+      if (panRef.current?.pointerId === e.pointerId) {
+        panRef.current = null;
+        setIsDragging(false);
+      }
+      if (pinchRef.current) {
+        const [idA, idB] = pinchRef.current.pointerIds;
+        if (e.pointerId === idA || e.pointerId === idB) {
+          pinchRef.current = null;
+          const remaining = pointers.entries().next().value;
+          if (remaining && scaleRef.current > 1) {
+            panRef.current = {
+              pointerId: remaining[0],
+              startX: remaining[1].x,
+              startY: remaining[1].y,
+              originX: positionRef.current.x,
+              originY: positionRef.current.y,
+            };
+            movedRef.current = true;
+            setIsDragging(true);
+          }
+        }
+      }
+      if (pointers.size === 0) {
+        panRef.current = null;
+        pinchRef.current = null;
+        setIsDragging(false);
+      }
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
       }
     },
-    [viewScale, position],
+    [],
   );
-
-  const handleTouchMove = useCallback(
-    (e: React.TouchEvent) => {
-      if (e.touches.length !== 1) return;
-      const touch = e.touches[0];
-      if (pointerDownRef.current) {
-        const dx = touch.clientX - pointerDownRef.current.x;
-        const dy = touch.clientY - pointerDownRef.current.y;
-        if (dx * dx + dy * dy > 100) movedRef.current = true;
-      }
-      if (isDragging && viewScale > 1) {
-        setPosition({
-          x: touch.clientX - dragStart.x,
-          y: touch.clientY - dragStart.y,
-        });
-      }
-    },
-    [isDragging, dragStart, viewScale],
-  );
-
-  const handleTouchEnd = useCallback(() => {
-    pointerDownRef.current = null;
-    setIsDragging(false);
-  }, []);
 
   const handleContainerClick = (e: React.MouseEvent) => {
     if (movedRef.current || !containerRef.current) return;
@@ -536,33 +626,11 @@ export default function PDFViewer({
           </div>
         )}
 
-        {/* Zoom Controls Pill */}
+        {/* Zoom status and reset */}
         <div className="pointer-events-auto ml-auto flex items-center max-w-full bg-secondary/50 rounded-full p-1 border border-border/50 backdrop-blur-sm shadow-sm">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={handleZoomOut}
-            disabled={viewScale <= 0.5}
-            className="h-7 w-7 rounded-full hover:bg-background/80 transition-colors"
-            title="Zoom Out"
-            aria-label="Zoom Out"
-          >
-            <ZoomOut className="h-3.5 w-3.5" />
-          </Button>
           <div className="px-3 min-w-12 text-center text-xs font-medium font-mono tabular-nums text-foreground/80 select-none">
             {Math.round(viewScale * 100)}%
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={handleZoomIn}
-            disabled={viewScale >= 5}
-            className="h-7 w-7 rounded-full hover:bg-background/80 transition-colors"
-            title="Zoom In"
-            aria-label="Zoom In"
-          >
-            <ZoomIn className="h-3.5 w-3.5" />
-          </Button>
           <div className="w-px h-4 bg-border mx-1" />
           <Button
             variant="ghost"
@@ -597,14 +665,13 @@ export default function PDFViewer({
         ref={containerRef}
         className="group relative flex-1 overflow-hidden flex items-center justify-center bg-muted/40"
         onClick={handleContainerClick}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+        onLostPointerCapture={handlePointerEnd}
         style={{
+          touchAction: "none",
           cursor:
             viewScale > 1 ? (isDragging ? "grabbing" : "grab") : "pointer",
         }}
@@ -633,6 +700,7 @@ export default function PDFViewer({
           draggable={false}
           style={{
             transform: `translate(${position.x}px, ${position.y}px) scale(${viewScale})`,
+            touchAction: "none",
             maxWidth: "100%",
             maxHeight: "100%",
             width: "auto",

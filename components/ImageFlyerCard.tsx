@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "./ui/button";
-import { ZoomIn, ZoomOut, RotateCcw, X } from "lucide-react";
+import { RotateCcw, X } from "lucide-react";
 
 interface ImageFlyerCardProps {
   title: string;
@@ -31,35 +31,55 @@ export default function ImageFlyerCard({
   const [scale, setScale] = useState(1);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
-  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [containerNode, setContainerNode] = useState<HTMLDivElement | null>(
     null,
   );
+  const positionRef = useRef(position);
+  const scaleRef = useRef(scale);
+  const pointerDownRef = useRef<{
+    pointerId: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const panRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
+  const pinchRef = useRef<{
+    pointerIds: [number, number];
+    startDistance: number;
+    startScale: number;
+    startMidX: number;
+    startMidY: number;
+    startPosX: number;
+    startPosY: number;
+  } | null>(null);
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+
+  useEffect(() => {
+    scaleRef.current = scale;
+    positionRef.current = position;
+  }, [scale, position]);
 
   // Reset zoom and position when dialog closes
   useEffect(() => {
     if (!isOpen) {
+      scaleRef.current = 1;
+      positionRef.current = { x: 0, y: 0 };
+      pointersRef.current.clear();
+      panRef.current = null;
+      pinchRef.current = null;
       setScale(1);
       setPosition({ x: 0, y: 0 });
     }
   }, [isOpen]);
 
-  const handleZoomIn = useCallback(() => {
-    setScale((prev) => Math.min(prev + 0.2, 5));
-  }, []);
-
-  const handleZoomOut = useCallback(() => {
-    setScale((prev) => {
-      const newScale = Math.max(prev - 0.2, 0.5);
-      // Reset position if zooming back to 1 or below
-      if (newScale <= 1) {
-        setPosition({ x: 0, y: 0 });
-      }
-      return newScale;
-    });
-  }, []);
-
   const handleReset = useCallback(() => {
+    scaleRef.current = 1;
+    positionRef.current = { x: 0, y: 0 };
     setScale(1);
     setPosition({ x: 0, y: 0 });
   }, []);
@@ -78,75 +98,162 @@ export default function ImageFlyerCard({
         Math.sign(normalizedDelta) *
         Math.min(Math.abs(normalizedDelta) * 0.4, 0.5);
 
-      setScale((prev) => {
-        const newScale = Math.max(0.5, Math.min(prev - zoomStep, 5));
-        if (newScale <= 1 && prev > 1) {
-          setPosition({ x: 0, y: 0 });
-        }
-        return newScale;
-      });
+      const prev = scaleRef.current;
+      const newScale = Math.max(0.5, Math.min(prev - zoomStep, 5));
+      scaleRef.current = newScale;
+      setScale(newScale);
+      if (
+        newScale <= 1 &&
+        (positionRef.current.x !== 0 || positionRef.current.y !== 0)
+      ) {
+        positionRef.current = { x: 0, y: 0 };
+        setPosition({ x: 0, y: 0 });
+      }
     };
 
     container.addEventListener("wheel", onWheel, { passive: false });
     return () => container.removeEventListener("wheel", onWheel);
   }, [containerNode]);
 
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      if (scale > 1) {
-        setIsDragging(true);
-        setDragStart({ x: e.clientX - position.x, y: e.clientY - position.y });
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (
+        (e.target as HTMLElement).closest(
+          "button, a, input, textarea, select, [data-pan-ignore]",
+        )
+      ) {
+        return;
+      }
+      const pointers = pointersRef.current;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      e.currentTarget.setPointerCapture(e.pointerId);
+
+      if (pointers.size === 1) {
+        pointerDownRef.current = {
+          pointerId: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+        };
+        if (scaleRef.current > 1) {
+          panRef.current = {
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            originX: positionRef.current.x,
+            originY: positionRef.current.y,
+          };
+          setIsDragging(true);
+        }
+      } else if (pointers.size === 2) {
+        pointerDownRef.current = null;
+        panRef.current = null;
+        setIsDragging(false);
+        const [[idA, a], [idB, b]] = [...pointers.entries()];
+        pinchRef.current = {
+          pointerIds: [idA, idB],
+          startDistance: Math.max(Math.hypot(b.x - a.x, b.y - a.y), 1),
+          startScale: scaleRef.current,
+          startMidX: (a.x + b.x) / 2,
+          startMidY: (a.y + b.y) / 2,
+          startPosX: positionRef.current.x,
+          startPosY: positionRef.current.y,
+        };
       }
     },
-    [scale, position],
+    [],
   );
 
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent) => {
-      if (isDragging && scale > 1) {
-        setPosition({
-          x: e.clientX - dragStart.x,
-          y: e.clientY - dragStart.y,
-        });
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const pointers = pointersRef.current;
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      const pinch = pinchRef.current;
+      if (pinch) {
+        const a = pointers.get(pinch.pointerIds[0]);
+        const b = pointers.get(pinch.pointerIds[1]);
+        if (a && b) {
+          const dist = Math.max(Math.hypot(b.x - a.x, b.y - a.y), 1);
+          const nextScale = Math.max(
+            0.5,
+            Math.min((pinch.startScale * dist) / pinch.startDistance, 5),
+          );
+          const midX = (a.x + b.x) / 2;
+          const midY = (a.y + b.y) / 2;
+          scaleRef.current = nextScale;
+          setScale(nextScale);
+          if (nextScale <= 1) {
+            positionRef.current = { x: 0, y: 0 };
+            setPosition({ x: 0, y: 0 });
+          } else {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const ratio = nextScale / pinch.startScale;
+            const nextPosition = {
+              x: midX - cx - ratio * (pinch.startMidX - cx - pinch.startPosX),
+              y: midY - cy - ratio * (pinch.startMidY - cy - pinch.startPosY),
+            };
+            positionRef.current = nextPosition;
+            setPosition(nextPosition);
+          }
+        }
+        return;
+      }
+
+      const pan = panRef.current;
+      if (pan && pan.pointerId === e.pointerId) {
+        const dx = e.clientX - pan.startX;
+        const dy = e.clientY - pan.startY;
+        const nextPosition = { x: pan.originX + dx, y: pan.originY + dy };
+        positionRef.current = nextPosition;
+        setPosition(nextPosition);
       }
     },
-    [isDragging, dragStart, scale],
+    [],
   );
 
-  const handleMouseUp = useCallback(() => {
-    setIsDragging(false);
-  }, []);
-
-  const handleTouchStart = useCallback(
-    (e: React.TouchEvent) => {
-      if (scale > 1 && e.touches.length === 1) {
-        const touch = e.touches[0];
-        setIsDragging(true);
-        setDragStart({
-          x: touch.clientX - position.x,
-          y: touch.clientY - position.y,
-        });
+  const handlePointerEnd = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const pointers = pointersRef.current;
+      pointers.delete(e.pointerId);
+      if (pointerDownRef.current?.pointerId === e.pointerId) {
+        pointerDownRef.current = null;
+      }
+      if (panRef.current?.pointerId === e.pointerId) {
+        panRef.current = null;
+        setIsDragging(false);
+      }
+      if (pinchRef.current) {
+        const [idA, idB] = pinchRef.current.pointerIds;
+        if (e.pointerId === idA || e.pointerId === idB) {
+          pinchRef.current = null;
+          const remaining = pointers.entries().next().value;
+          if (remaining && scaleRef.current > 1) {
+            panRef.current = {
+              pointerId: remaining[0],
+              startX: remaining[1].x,
+              startY: remaining[1].y,
+              originX: positionRef.current.x,
+              originY: positionRef.current.y,
+            };
+            setIsDragging(true);
+          }
+        }
+      }
+      if (pointers.size === 0) {
+        panRef.current = null;
+        pinchRef.current = null;
+        setIsDragging(false);
+      }
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
       }
     },
-    [scale, position],
+    [],
   );
-
-  const handleTouchMove = useCallback(
-    (e: React.TouchEvent) => {
-      if (isDragging && scale > 1 && e.touches.length === 1) {
-        const touch = e.touches[0];
-        setPosition({
-          x: touch.clientX - dragStart.x,
-          y: touch.clientY - dragStart.y,
-        });
-      }
-    },
-    [isDragging, dragStart, scale],
-  );
-
-  const handleTouchEnd = useCallback(() => {
-    setIsDragging(false);
-  }, []);
 
   return (
     <>
@@ -220,46 +327,23 @@ export default function ImageFlyerCard({
             ref={setContainerNode}
             className="relative overflow-hidden flex-1 min-h-0 flex items-center justify-center bg-muted/50"
             // Native wheel listener attached in useEffect
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUp}
-            onMouseLeave={handleMouseUp}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerEnd}
+            onPointerCancel={handlePointerEnd}
+            onLostPointerCapture={handlePointerEnd}
             style={{
+              touchAction: "none",
               cursor:
                 scale > 1 ? (isDragging ? "grabbing" : "grab") : "default",
             }}
           >
-            {/* Floating controls on the image itself - zoom left, Close right */}
+            {/* Floating zoom status and Close */}
             <div className="absolute top-3 left-3 right-3 flex items-start justify-between gap-2 z-10 pointer-events-none">
               <div className="pointer-events-auto flex items-center gap-1 bg-secondary/50 rounded-full p-1 border border-border/50 backdrop-blur-sm shadow-sm">
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="hover:bg-accent"
-                  onClick={handleZoomOut}
-                  disabled={scale <= 0.5}
-                  title="Zoom Out"
-                >
-                  <ZoomOut className="h-4 w-4" />
-                  <span className="sr-only">Zoom Out</span>
-                </Button>
                 <div className="flex items-center justify-center min-w-10 px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground select-none">
                   {Math.round(scale * 100)}%
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="hover:bg-accent"
-                  onClick={handleZoomIn}
-                  disabled={scale >= 5}
-                  title="Zoom In"
-                >
-                  <ZoomIn className="h-4 w-4" />
-                  <span className="sr-only">Zoom In</span>
-                </Button>
                 <div className="w-px h-4 bg-border mx-0.5" />
                 <Button
                   variant="ghost"
@@ -298,6 +382,7 @@ export default function ImageFlyerCard({
                   maxHeight: "100%",
                   width: "auto",
                   height: "auto",
+                  touchAction: "none",
                   transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
                   // Removing transition to prevent lag/jumps during mouse wheel zooming
                   transition: "none",
