@@ -317,7 +317,7 @@ export default function ImageFlyerCard({
               <Button
                 variant="secondary"
                 size="icon"
-                className="hidden h-9 w-9 shrink-0 rounded-full shadow-sm hover:bg-accent sm:inline-flex"
+                className="hidden h-10 w-10 shrink-0 rounded-full shadow-sm hover:bg-accent sm:inline-flex"
                 aria-label="Close flyer"
                 title="Close (Esc)"
               >
@@ -410,7 +410,7 @@ export default function ImageFlyerCard({
               <Button
                 variant="secondary"
                 size="sm"
-                className="h-9 rounded-full gap-1 px-3 shadow-sm hover:bg-accent"
+                className="h-10 rounded-full gap-1 px-4 shadow-sm hover:bg-accent"
                 aria-label="Close flyer"
                 title="Close flyer"
               >

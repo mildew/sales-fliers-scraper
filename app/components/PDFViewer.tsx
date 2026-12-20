@@ -621,7 +621,7 @@ export default function PDFViewer({
       {/* Desktop controls overlay */}
       <div className="hidden sm:flex absolute top-0 left-0 right-0 p-4 items-center flex-wrap gap-2 z-10 pointer-events-none">
         {numPages > 1 && (
-          <div className="pointer-events-none flex h-9 items-center bg-secondary/50 rounded-full px-3 border border-border/50 backdrop-blur-sm shadow-sm text-xs font-medium font-mono tabular-nums text-foreground/80 select-none">
+          <div className="pointer-events-none flex h-11 items-center bg-secondary/50 rounded-full px-3 border border-border/50 backdrop-blur-sm shadow-sm text-xs font-medium font-mono tabular-nums text-foreground/80 select-none">
             {pageNumber} / {numPages}
           </div>
         )}
@@ -636,10 +636,10 @@ export default function PDFViewer({
             variant="ghost"
             size="icon"
             onClick={handleReset}
-            className="h-7 w-7 rounded-full hover:bg-background/80 transition-colors"
+            className="h-9 w-9 rounded-full hover:bg-background/80 transition-colors"
             title="Reset View"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <RotateCcw className="h-4 w-4" />
           </Button>
         </div>
       </div>
@@ -696,7 +696,7 @@ export default function PDFViewer({
       {/* Mobile controls: bottom bar so nothing covers the flyer */}
       <div className="sm:hidden flex items-center gap-2 px-3 py-2 border-t border-border/60 bg-background/80 backdrop-blur-md z-10">
         {numPages > 1 && (
-          <div className="flex h-9 shrink-0 items-center bg-secondary/50 rounded-full px-3 border border-border/50 text-xs font-medium font-mono tabular-nums text-foreground/80 select-none">
+          <div className="flex h-11 shrink-0 items-center bg-secondary/50 rounded-full px-3 border border-border/50 text-xs font-medium font-mono tabular-nums text-foreground/80 select-none">
             {pageNumber} / {numPages}
           </div>
         )}
@@ -709,11 +709,11 @@ export default function PDFViewer({
             variant="ghost"
             size="icon"
             onClick={handleReset}
-            className="h-7 w-7 rounded-full hover:bg-background/80 transition-colors"
+            className="h-9 w-9 rounded-full hover:bg-background/80 transition-colors"
             title="Reset View"
             aria-label="Reset View"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <RotateCcw className="h-4 w-4" />
           </Button>
         </div>
         {onClose && (
@@ -721,7 +721,7 @@ export default function PDFViewer({
             variant="secondary"
             size="sm"
             onClick={onClose}
-            className="h-9 shrink-0 rounded-full gap-1 px-3 hover:bg-accent"
+            className="h-10 shrink-0 rounded-full gap-1 px-4 hover:bg-accent"
             title="Close flyer"
             aria-label="Close flyer"
           >

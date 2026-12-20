@@ -369,6 +369,9 @@ export default function HomeContent() {
     console.error("PDF rendering error:", error);
   }
 
+  const storeTabClass =
+    "min-h-12 whitespace-normal rounded-xl px-3 py-2.5 text-sm font-semibold leading-tight transition-all hover:text-foreground data-[state=active]:bg-background data-[state=active]:shadow-md sm:text-base";
+
   return (
     <div className="min-h-screen py-8 px-3 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto">
@@ -393,8 +396,11 @@ export default function HomeContent() {
           onValueChange={handlePageTabChange}
           className="flex flex-col"
         >
-          <TabsList className="w-fit mb-6">
-            <TabsTrigger value="deals" className="flex items-center gap-1.5">
+          <TabsList className="mb-6 grid w-full grid-cols-3 gap-1 sm:inline-flex sm:w-fit">
+            <TabsTrigger
+              value="deals"
+              className="flex items-center gap-1.5 px-2 text-[13px] sm:px-4 sm:text-sm"
+            >
               <svg
                 width="15"
                 height="15"
@@ -413,7 +419,10 @@ export default function HomeContent() {
               </svg>
               Find Deals
             </TabsTrigger>
-            <TabsTrigger value="list" className="flex items-center gap-1.5">
+            <TabsTrigger
+              value="list"
+              className="flex items-center gap-1.5 px-2 text-[13px] sm:px-4 sm:text-sm"
+            >
               <svg
                 width="15"
                 height="15"
@@ -430,7 +439,10 @@ export default function HomeContent() {
               </svg>
               Shopping List
             </TabsTrigger>
-            <TabsTrigger value="recipes" className="flex items-center gap-1.5">
+            <TabsTrigger
+              value="recipes"
+              className="flex items-center gap-1.5 px-2 text-[13px] sm:px-4 sm:text-sm"
+            >
               <svg
                 width="15"
                 height="15"
@@ -452,44 +464,29 @@ export default function HomeContent() {
           <TabsContent value="deals" className="mt-0">
             <section>
               <div className="rounded-2xl border border-border/60 bg-card overflow-hidden">
-                {/* Header bar */}
-                <div className="border-b border-border/60 px-5 py-4 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                  <div className="min-w-0">
-                    <h2 className="text-lg font-semibold tracking-tight text-card-foreground">
-                      Available Flyers by Store
-                    </h2>
-                    {isLoadingFlyers && (
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Loading flyers...
-                      </p>
-                    )}
-                  </div>
-
-                </div>
-
                 <Tabs
                   value={activeStoreTab}
                   onValueChange={setActiveStoreTab}
                   className="flex flex-col"
                 >
-                  <div className="px-5 pt-5">
-                    {/* Four store tabs no longer fit on one row on phones and
-                        the card clips overflow, so let the list wrap instead
-                        of scrolling the last store out of reach. */}
-                    <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4">
-                      <TabsTrigger value="ashland-food-coop" className="px-2 sm:px-3">
+                  <div className="px-4 pt-4 sm:px-5 sm:pt-5">
+                    <TabsList className="grid h-auto w-full grid-cols-2 gap-2 rounded-2xl bg-muted/60 p-2 sm:grid-cols-4">
+                      <TabsTrigger
+                        value="ashland-food-coop"
+                        className={storeTabClass}
+                      >
                         Ashland Food Coop
                       </TabsTrigger>
-                      <TabsTrigger value="shop-n-kart" className="px-2 sm:px-3">
+                      <TabsTrigger value="shop-n-kart" className={storeTabClass}>
                         Shop N Kart
                       </TabsTrigger>
                       <TabsTrigger
                         value="market-of-choice"
-                        className="px-2 sm:px-3"
+                        className={storeTabClass}
                       >
                         Market of Choice
                       </TabsTrigger>
-                      <TabsTrigger value="albertsons" className="px-2 sm:px-3">
+                      <TabsTrigger value="albertsons" className={storeTabClass}>
                         Albertsons
                       </TabsTrigger>
                     </TabsList>
