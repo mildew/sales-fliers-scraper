@@ -188,7 +188,7 @@ export function findDateRangeCandidates(
     candidates.push({
       label: `${MONTH_ABBREVIATIONS[m1 - 1]} ${d1} – ${
         MONTH_ABBREVIATIONS[m2 - 1]
-      } ${d2}, ${new Date(span.end).getUTCFullYear()}`,
+      } ${d2}`,
       startISO: new Date(span.start).toISOString().slice(0, 10),
       endISO: new Date(span.end).toISOString().slice(0, 10),
       distanceDays: Math.round(distance / DAY_MS),
@@ -293,7 +293,10 @@ export function extractShopNKartDates(
     }
   }
 
-  return { shopNKartDate, ionDate };
+  return {
+    shopNKartDate,
+    ionDate: ionDate ? ionDate.replace(/\s+\d{4}$/, "") : ionDate,
+  };
 }
 export async function probeShopNKart(): Promise<{
   shopNKartDate: string | null;
@@ -492,7 +495,7 @@ export interface AlbertsonsPublication {
   totalPages: number;
 }
 
-// Build a flyer date range like "Oct 28 – Nov 3, 2026" from the ISO validity
+// Build a flyer date range like "Oct 28 – Nov 3" from the ISO validity
 // timestamps. Only the YYYY-MM-DD prefix is parsed with a regex - reading a
 // full Date through local getters would shift the day in timezones on either
 // side of the offset. Returns "" when either date cannot be parsed.
@@ -523,10 +526,9 @@ export function formatAlbertsonsDateRange(
     return "";
   }
 
-  const year = toMatch[1];
   return `${MONTH_ABBREVIATIONS[fromMonth - 1]} ${fromDay} – ${
     MONTH_ABBREVIATIONS[toMonth - 1]
-  } ${toDay}, ${year}`;
+  } ${toDay}`;
 }
 
 // Pick the actual weekly ad out of the publication list. The API also returns

@@ -166,10 +166,13 @@ export default function FlyerCard({
     return null;
   };
 
-  const extractedDate =
+  const rawDate =
     dateRange ||
     extractDateFromUrl(url) ||
     extractDateFromFilename(pdfFileName);
+  const extractedDate = rawDate
+    ? rawDate.replace(/(?:,\s*|\s+)\d{4}$/, "")
+    : null;
 
   return (
     <>

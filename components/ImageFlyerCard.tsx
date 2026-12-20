@@ -28,6 +28,9 @@ export default function ImageFlyerCard({
   dateRange,
 }: ImageFlyerCardProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const displayDateRange = dateRange
+    ? dateRange.replace(/(?:,\s*|\s+)\d{4}$/, "")
+    : null;
   const [scale, setScale] = useState(1);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -266,9 +269,9 @@ export default function ImageFlyerCard({
             <h3 className="font-semibold text-base text-card-foreground leading-snug group-hover:text-primary transition-colors">
               {title}
             </h3>
-            {dateRange && (
+            {displayDateRange && (
               <span className="inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold transition-colors border-transparent bg-secondary text-secondary-foreground whitespace-nowrap shrink-0">
-                {dateRange}
+                {displayDateRange}
               </span>
             )}
           </div>
@@ -305,9 +308,9 @@ export default function ImageFlyerCard({
             <DialogTitle className="text-base font-semibold tracking-tight text-foreground/90 truncate flex-1">
               {title}
             </DialogTitle>
-            {dateRange && (
+            {displayDateRange && (
               <span className="text-[11px] font-medium text-muted-foreground bg-secondary px-2 py-0.5 rounded-md shrink-0">
-                {dateRange}
+                {displayDateRange}
               </span>
             )}
             <DialogClose asChild>

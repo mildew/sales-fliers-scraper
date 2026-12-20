@@ -3,7 +3,7 @@ import { getCache, updateCacheSection, isSectionStale } from "@/lib/cache";
 import { probeMarketOfChoice, extractMoCDateFromUrl } from "@/lib/probes";
 
 // Calculate a 7-day date range string from a YYYY-MM-DD date
-// e.g., "2025-12-05" -> "Dec 5 – Dec 11, 2025"
+// e.g., "2025-12-05" -> "Dec 5 – Dec 11"
 function calculateDateRange(pdfDate: string): string {
   const monthNames = [
     "Jan",
@@ -28,9 +28,8 @@ function calculateDateRange(pdfDate: string): string {
   const startDay = startDate.getDate();
   const endMonth = monthNames[endDate.getMonth()];
   const endDay = endDate.getDate();
-  const year = endDate.getFullYear();
 
-  return `${startMonth} ${startDay} – ${endMonth} ${endDay}, ${year}`;
+  return `${startMonth} ${startDay} – ${endMonth} ${endDay}`;
 }
 
 // Check the current PDF date without downloading the full file
