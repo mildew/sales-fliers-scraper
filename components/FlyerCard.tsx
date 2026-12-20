@@ -304,16 +304,16 @@ export default function FlyerCard({
             )}
             <Button
               variant="secondary"
-              size="sm"
+              size="icon"
               onClick={handleCopyLink}
-              className="h-11 shrink-0 gap-1.5 rounded-full px-3 shadow-sm hover:bg-accent"
+              className="h-11 w-11 shrink-0 gap-1.5 rounded-full p-0 shadow-sm hover:bg-accent sm:w-auto sm:px-4"
               aria-label="Copy link to this flyer page"
               title="Copy link to this flyer page"
             >
               {copied ? (
-                <Check className="h-5 w-5" />
+                <Check className="size-5" />
               ) : (
-                <Link2 className="h-5 w-5" />
+                <Link2 className="size-5" />
               )}
               <span className="hidden text-sm sm:inline">
                 {copied ? "Copied" : "Copy link"}
