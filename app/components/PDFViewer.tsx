@@ -4,11 +4,20 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { pdfjsLib } from "@/lib/pdfjs";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import { Button } from "@/components/ui/button";
-import { RotateCcw, ChevronLeft, ChevronRight, X } from "lucide-react";
+import {
+  RotateCcw,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  Plus,
+  Check,
+} from "lucide-react";
+import { addShoppingItem, type ShoppingStore } from "@/lib/shopping-list";
 
 interface PDFViewerProps {
   file: string;
   initialPage?: number;
+  shoppingStore?: ShoppingStore;
   onPageChange?: (page: number) => void;
   onDocumentLoadSuccess?: (numPages: number) => void;
   onError?: (error: Error) => void;
@@ -163,6 +172,7 @@ async function renderPageCanvas(
 export default function PDFViewer({
   file,
   initialPage,
+  shoppingStore,
   onPageChange,
   onDocumentLoadSuccess,
   onError,
@@ -170,6 +180,9 @@ export default function PDFViewer({
 }: PDFViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const quickAddInputRef = useRef<HTMLInputElement>(null);
+  const [quickAddText, setQuickAddText] = useState("");
+  const [quickAdded, setQuickAdded] = useState(false);
   const [numPages, setNumPages] = useState<number>(0);
   const [pageNumber, setPageNumber] = useState<number>(1);
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
@@ -430,6 +443,17 @@ export default function PDFViewer({
     setViewScale(1);
     setPosition({ x: 0, y: 0 });
   }, []);
+
+  const handleQuickAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!shoppingStore) return;
+    const item = addShoppingItem(shoppingStore, quickAddText);
+    if (!item) return;
+    setQuickAddText("");
+    setQuickAdded(true);
+    window.setTimeout(() => setQuickAdded(false), 1500);
+    quickAddInputRef.current?.focus();
+  };
 
   // Native non-passive wheel listener so preventDefault actually works.
   useEffect(() => {
@@ -744,6 +768,38 @@ export default function PDFViewer({
           </Button>
         )}
       </div>
+
+      {shoppingStore && (
+        <form
+          onSubmit={handleQuickAdd}
+          className="flex items-center gap-2 border-t border-border/60 bg-background/80 px-3 py-2 backdrop-blur-md"
+        >
+          <input
+            ref={quickAddInputRef}
+            type="text"
+            value={quickAddText}
+            onChange={(e) => setQuickAddText(e.target.value)}
+            placeholder="Add an item to your shopping list…"
+            aria-label="Add an item to your shopping list"
+            className="h-11 min-w-0 flex-1 rounded-full border border-border/60 bg-muted/40 px-4 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-ring/30 focus:border-ring/50 transition-all"
+          />
+          <Button
+            type="submit"
+            variant="secondary"
+            size="sm"
+            disabled={!quickAddText.trim()}
+            className="h-11 shrink-0 gap-1.5 rounded-full px-4 transition-all"
+            aria-label="Add item to shopping list"
+          >
+            {quickAdded ? (
+              <Check className="size-4" />
+            ) : (
+              <Plus className="size-4" />
+            )}
+            <span>{quickAdded ? "Added" : "Add to list"}</span>
+          </Button>
+        </form>
+      )}
     </div>
   );
 }

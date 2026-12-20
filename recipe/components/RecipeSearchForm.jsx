@@ -117,6 +117,16 @@ const RecipeSearchForm = ({
   const router = useRouter()
   const inputRef = useRef(null)
 
+  const updateUrlParams = useCallback(
+    (mutate) => {
+      const params = new URLSearchParams(window.location.search)
+      mutate(params)
+      const query = params.toString()
+      router.push(query ? `?${query}` : '?', { scroll: false })
+    },
+    [router],
+  )
+
   const handleHideKeyboard = () => {
     inputRef.current.blur()
   }
@@ -174,15 +184,19 @@ const RecipeSearchForm = ({
   const handleFormSubmit = (e) => {
     e.preventDefault()
     setShowSuggestions(false)
-    setInput(e.target[0].value)
+    const value = e.target[0].value
+    setInput(value)
     searchRecipes(
       e,
-      e.target[0].value,
+      value,
       selectedHealthOptions.length > 0 ? selectedHealthOptions : undefined,
       excludedIngredients.length > 0 ? excludedIngredients : undefined,
       selectedMealType ? selectedMealType : undefined,
     )
-    router.push(`?q=${e.target[0].value}`)
+    updateUrlParams((params) => {
+      if (value.trim()) params.set('q', value.trim())
+      else params.delete('q')
+    })
     handleHideKeyboard()
   }
 
@@ -330,7 +344,7 @@ const RecipeSearchForm = ({
       excludedIngredients.length > 0 ? excludedIngredients : undefined,
       selectedMealType ? selectedMealType : undefined,
     )
-    router.push(`?q=${suggestion}`)
+    updateUrlParams((params) => params.set('q', suggestion))
   }
 
   // Update the radio button handler
@@ -574,6 +588,7 @@ const RecipeSearchForm = ({
                       <Button
                         onClick={() => {
                           setExcludedIngredients([])
+                          updateUrlParams((params) => params.delete('excluded'))
                         }}
                         variant="outline"
                         size="sm"
@@ -616,6 +631,7 @@ const RecipeSearchForm = ({
                         <span
                           onClick={() => {
                             setExcludedIngredients([])
+                            updateUrlParams((params) => params.delete('excluded'))
                           }}
                           className="flex w-full cursor-pointer items-center text-sm text-muted-foreground hover:text-primary"
                         >

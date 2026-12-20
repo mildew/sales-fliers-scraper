@@ -11,6 +11,7 @@ import {
 import PDFViewer from "@/app/components/PDFViewer";
 import { Button } from "./ui/button";
 import { Check, Link2, X } from "lucide-react";
+import type { ShoppingStore } from "@/lib/shopping-list";
 
 interface FlyerCardProps {
   title: string;
@@ -61,6 +62,14 @@ export default function FlyerCard({
   });
   const [copied, setCopied] = useState(false);
   const pdfSource = pdfData ?? pdfUrl;
+  const shoppingStore: ShoppingStore | undefined =
+    storeSlug === "coop"
+      ? "food-coop"
+      : storeSlug === "shop-n-kart" ||
+          storeSlug === "market-of-choice" ||
+          storeSlug === "albertsons"
+        ? storeSlug
+        : undefined;
 
   useEffect(() => {
     if (!storeSlug) return;
@@ -336,6 +345,7 @@ export default function FlyerCard({
               <PDFViewer
                 file={pdfSource}
                 initialPage={currentPage}
+                shoppingStore={shoppingStore}
                 onPageChange={handlePageChange}
                 onDocumentLoadSuccess={onDocumentLoadSuccess}
                 onError={onPdfError}

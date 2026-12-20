@@ -2,13 +2,13 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Check, Plus, X, ShoppingCart, ChevronDown, Trash2 } from "lucide-react";
-
-type Store =
-  | "food-coop"
-  | "albertsons"
-  | "shop-n-kart"
-  | "costco"
-  | "market-of-choice";
+import {
+  loadShoppingItems,
+  saveShoppingItems,
+  SHOPPING_LIST_UPDATED,
+  type ShoppingItem as Item,
+  type ShoppingStore as Store,
+} from "@/lib/shopping-list";
 
 const STORES: { key: Store; label: string }[] = [
   { key: "food-coop", label: "Food Coop" },
@@ -17,35 +17,6 @@ const STORES: { key: Store; label: string }[] = [
   { key: "costco", label: "Costco" },
   { key: "market-of-choice", label: "Market of Choice" },
 ];
-
-interface Item {
-  id: string;
-  text: string;
-  done: boolean;
-}
-
-function getStorageKey(store: Store) {
-  return `shopping-list:${store}`;
-}
-
-function loadItems(store: Store): Item[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(getStorageKey(store));
-    if (!raw) return [];
-    return JSON.parse(raw) as Item[];
-  } catch {
-    return [];
-  }
-}
-
-function saveItems(store: Store, items: Item[]) {
-  try {
-    localStorage.setItem(getStorageKey(store), JSON.stringify(items));
-  } catch {
-    // ignore
-  }
-}
 
 export default function ShoppingList() {
   const [store, setStore] = useState<Store>("food-coop");
@@ -59,12 +30,24 @@ export default function ShoppingList() {
 
   // Load items when store changes
   useEffect(() => {
-    setItems(loadItems(store));
+    setItems(loadShoppingItems(store));
+  }, [store]);
+
+  // Pick up quick-adds from the flyer viewer too.
+  useEffect(() => {
+    const onUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<{ store?: Store }>).detail;
+      if (!detail?.store || detail.store === store) {
+        setItems(loadShoppingItems(store));
+      }
+    };
+    window.addEventListener(SHOPPING_LIST_UPDATED, onUpdate);
+    return () => window.removeEventListener(SHOPPING_LIST_UPDATED, onUpdate);
   }, [store]);
 
   // Persist items on change
   useEffect(() => {
-    saveItems(store, items);
+    saveShoppingItems(store, items);
   }, [items, store]);
 
   // Close dropdown on outside click

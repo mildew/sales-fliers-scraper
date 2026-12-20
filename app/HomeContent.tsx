@@ -147,6 +147,7 @@ export default function HomeContent() {
   const pageFromUrl = searchParams.get("page");
   const deepLinkPage =
     pageFromUrl && /^\d+$/.test(pageFromUrl) ? Math.max(1, Number(pageFromUrl)) : null;
+  const flyerFromUrl = searchParams.get("flyer")?.trim().toLowerCase() ?? null;
   const [activeStoreTab, setActiveStoreTab] = useState(
     () => storeFromUrl ?? readLastStoreTab() ?? "ashland-food-coop",
   );
@@ -169,6 +170,7 @@ export default function HomeContent() {
     const params = new URLSearchParams(window.location.search);
     params.set("store", STORE_SLUG_BY_TAB[value]);
     params.delete("page");
+    params.delete("flyer");
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
@@ -694,6 +696,11 @@ export default function HomeContent() {
                               url={shopNKartResult.flyerUrl}
                               dateRange={shopNKartResult.dateRange}
                               storeSlug="shop-n-kart"
+                              flyerSlug="shop-n-kart"
+                              openOnLoad={
+                                activeStoreTab === "shop-n-kart" &&
+                                flyerFromUrl === "shop-n-kart"
+                              }
                             />
                           )}
                           {shopNKartResult.ionFlyerData && (
@@ -705,6 +712,11 @@ export default function HomeContent() {
                               url={shopNKartResult.ionUrl}
                               dateRange={shopNKartResult.ionDateRange}
                               storeSlug="shop-n-kart"
+                              flyerSlug="ion"
+                              openOnLoad={
+                                activeStoreTab === "shop-n-kart" &&
+                                flyerFromUrl === "ion"
+                              }
                             />
                           )}
                         </div>

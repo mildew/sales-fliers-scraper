@@ -11,6 +11,33 @@ import { deleteFavorites, loadFavorites, putFavorites } from '@/recipe/utils/fav
 import { getImagesBase64 } from '@/recipe/lib/images'
 import { imageCache, imageKey } from '@/recipe/utils/indexedDB'
 
+function normalizeList(value) {
+  if (!value) return []
+  if (Array.isArray(value)) return value.flatMap((item) => normalizeList(item))
+  return String(value)
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+}
+
+function parseRecipeSearchParams(params) {
+  return {
+    q: params?.get('q')?.trim() || '',
+    health: params ? normalizeList(params.getAll('health')) : [],
+    excluded: params ? normalizeList(params.getAll('excluded')) : [],
+    mealType: params?.get('mealType')?.trim() || '',
+  }
+}
+
+function makeSearchKey(q, health, excluded, mealType) {
+  return JSON.stringify([
+    (q || '').trim(),
+    normalizeList(health),
+    normalizeList(excluded),
+    typeof mealType === 'string' ? mealType.trim() : '',
+  ])
+}
+
 const useRecipeSearch = () => {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
@@ -31,15 +58,40 @@ const useRecipeSearch = () => {
   const [isFavoritesLoading, setIsFavoritesLoading] = useState(false)
   const pendingRemovals = useRef(new Set())
   const pendingAdditions = useRef(new Set())
-  const requestedQRef = useRef(null)
+  const activeSearchKeyRef = useRef(null)
 
   const [pendingRequests, setPendingRequests] = useState(new Set())
 
   const [showSuggestions, setShowSuggestions] = useState(false)
 
+  const syncSearchUrl = useCallback(
+    (qValue, health, excluded, mealType) => {
+      const params = new URLSearchParams(window.location.search)
+      const cleanQ = (qValue || '').trim()
+      if (cleanQ) params.set('q', cleanQ)
+      else params.delete('q')
+      const healthList = normalizeList(health)
+      if (healthList.length > 0) params.set('health', healthList.join(','))
+      else params.delete('health')
+      const excludedList = normalizeList(excluded)
+      params.delete('excluded')
+      excludedList.forEach((item) => params.append('excluded', item))
+      const meal = typeof mealType === 'string' ? mealType.trim() : ''
+      if (meal) params.set('mealType', meal)
+      else params.delete('mealType')
+      const query = params.toString()
+      router.replace(query ? `?${query}` : '?', { scroll: false })
+    },
+    [router],
+  )
+
   const searchRecipes = useCallback(
     async (e, q, selectedHealth, excludedIngredients, selectedMealType) => {
-      if (q) requestedQRef.current = q.trim()
+      const healthList = normalizeList(selectedHealth)
+      const excludedList = normalizeList(excludedIngredients)
+      const mealTypeValue =
+        typeof selectedMealType === 'string' ? selectedMealType.trim() : ''
+      if (q) activeSearchKeyRef.current = makeSearchKey(q, healthList, excludedList, mealTypeValue)
       if (setShowSuggestions) {
         setShowSuggestions(false)
       }
@@ -53,16 +105,14 @@ const useRecipeSearch = () => {
         try {
           // Build the query URL with filters
           let queryUrl = `/api/search?q=${q}`
-          if (selectedHealth) {
-            queryUrl += `&health=${selectedHealth}`
+          if (healthList.length > 0) {
+            queryUrl += `&health=${healthList.join(',')}`
           }
-          if (excludedIngredients?.length > 0) {
-            excludedIngredients.forEach((item) => {
-              queryUrl += `&excluded=${encodeURIComponent(item)}`
-            })
-          }
-          if (selectedMealType) {
-            queryUrl += `&mealType=${selectedMealType}`
+          excludedList.forEach((item) => {
+            queryUrl += `&excluded=${encodeURIComponent(item)}`
+          })
+          if (mealTypeValue) {
+            queryUrl += `&mealType=${mealTypeValue}`
           }
           const res = await fetch(queryUrl)
 
@@ -91,20 +141,21 @@ const useRecipeSearch = () => {
           toast.error(error.message)
         } finally {
           setLoading(false)
-          router.replace(`?q=${q}`, { scroll: false })
+          syncSearchUrl(q, healthList, excludedList, mealTypeValue)
         }
       }
 
       try {
         // Build the query URL with filters for the input case
         let queryUrl = `/api/search?q=${input}`
-        if (selectedHealth) {
-          queryUrl += `&health=${selectedHealth}`
+        if (healthList.length > 0) {
+          queryUrl += `&health=${healthList.join(',')}`
         }
-        if (excludedIngredients?.length > 0) {
-          excludedIngredients.forEach((item) => {
-            queryUrl += `&excluded=${encodeURIComponent(item)}`
-          })
+        excludedList.forEach((item) => {
+          queryUrl += `&excluded=${encodeURIComponent(item)}`
+        })
+        if (mealTypeValue) {
+          queryUrl += `&mealType=${mealTypeValue}`
         }
 
         const res = await fetch(queryUrl)
@@ -125,20 +176,22 @@ const useRecipeSearch = () => {
         console.log(err)
       } finally {
         setLoading(false)
-        router.replace(`?q=${input}`, { scroll: false })
+        syncSearchUrl(input, healthList, excludedList, mealTypeValue)
       }
     },
-    [],
+    [input, syncSearchUrl],
   )
 
-  // A shared /recipes?q=... link should run the search, not just prefill the box.
-  // The ref stops the effect re-firing after searchRecipes writes the same q back.
+  // A shared /recipes?q=...&health=...&excluded=...&mealType=... link should
+  // restore the filters and run the search, not just prefill the box.
   useEffect(() => {
-    const q = searchParams?.get('q')?.trim()
-    if (!q || requestedQRef.current === q) return
-    requestedQRef.current = q
-    setInput(q)
-    void searchRecipes(null, q)
+    const parsed = parseRecipeSearchParams(searchParams)
+    if (!parsed.q) return
+    const key = makeSearchKey(parsed.q, parsed.health, parsed.excluded, parsed.mealType)
+    if (activeSearchKeyRef.current === key) return
+    activeSearchKeyRef.current = key
+    setInput(parsed.q)
+    void searchRecipes(null, parsed.q, parsed.health, parsed.excluded, parsed.mealType)
   }, [searchParams, searchRecipes])
 
   const debouncedAddItemsFirebase = debounce(async () => {

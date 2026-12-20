@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Dialog,
   DialogClose,
@@ -18,6 +19,8 @@ interface ImageFlyerCardProps {
   url?: string;
   dateRange?: string;
   storeSlug?: string;
+  flyerSlug?: string;
+  openOnLoad?: boolean;
 }
 
 export default function ImageFlyerCard({
@@ -28,12 +31,17 @@ export default function ImageFlyerCard({
   url,
   dateRange,
   storeSlug,
+  flyerSlug,
+  openOnLoad,
 }: ImageFlyerCardProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const [isOpen, setIsOpen] = useState(!!openOnLoad);
   const [copied, setCopied] = useState(false);
   const handleCopyLink = async () => {
     const link = new URL("/deals", window.location.origin);
     if (storeSlug) link.searchParams.set("store", storeSlug);
+    if (flyerSlug) link.searchParams.set("flyer", flyerSlug);
     try {
       await navigator.clipboard.writeText(link.toString());
     } catch {
@@ -42,6 +50,35 @@ export default function ImageFlyerCard({
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1500);
   };
+
+  useEffect(() => {
+    if (!storeSlug && !flyerSlug) return;
+    const params = new URLSearchParams(window.location.search);
+    let changed = false;
+    if (isOpen) {
+      if (storeSlug && params.get("store") !== storeSlug) {
+        params.set("store", storeSlug);
+        changed = true;
+      }
+      if (flyerSlug && params.get("flyer") !== flyerSlug) {
+        params.set("flyer", flyerSlug);
+        changed = true;
+      }
+      if (params.has("page")) {
+        params.delete("page");
+        changed = true;
+      }
+    } else if (flyerSlug && params.get("flyer") === flyerSlug) {
+      params.delete("flyer");
+      changed = true;
+    }
+    if (changed) {
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, {
+        scroll: false,
+      });
+    }
+  }, [isOpen, storeSlug, flyerSlug, pathname, router]);
   const displayDateRange = dateRange
     ? dateRange.replace(/(?:,\s*|\s+)\d{4}$/, "")
     : null;
