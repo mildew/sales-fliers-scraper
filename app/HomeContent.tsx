@@ -10,6 +10,7 @@ import { Loader2 } from "lucide-react";
 import ShoppingList from "@/app/components/ShoppingList";
 import RecipeFren from "@/recipe/RecipeFren";
 import { idbGet, idbSet } from "@/lib/idb";
+import { CHECK_INTERVAL_MS, needsUpdateCheck } from "@/lib/flyer-schedule";
 
 interface ScrapeResult {
   success: boolean;
@@ -49,20 +50,24 @@ const STORES: StoreKey[] = [
   "albertsons",
 ];
 
-const ACTIVE_STORE_KEYS: Record<string, StoreKey> = {
-  "ashland-food-coop": "food-coop",
-  "shop-n-kart": "shop-n-kart",
-  "market-of-choice": "market-of-choice",
-  albertsons: "albertsons",
-};
-
-const FLYER_CACHE_TTL_MS = 4 * 60 * 60 * 1000;
-// How long a cached flyer may be kept when the probe could not confirm it
-// (check endpoint down, store page unreachable, marker not found any more).
-// The 4h TTL still applies; this only bounds the "we couldn't tell" case, which
-// otherwise pinned last week's flyer until the TTL ran out.
-const UNVERIFIED_TRUST_MS = 30 * 60 * 1000;
+const LAST_CHECK_KEY = "flyers-last-check-at";
 const flyerCache = new Map<StoreKey, { savedAt: number; data: ScrapeResult }>();
+
+function readLastCheck(): number {
+  try {
+    return Number(window.localStorage.getItem(LAST_CHECK_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeLastCheck(timestamp: number): void {
+  try {
+    window.localStorage.setItem(LAST_CHECK_KEY, String(timestamp));
+  } catch {
+    // Storage disabled: in-memory scheduling still throttles this tab.
+  }
+}
 
 // Shape returned by /api/scrape/check - just the current version markers
 // (date strings / PDF filenames), no flyer data.
@@ -106,42 +111,14 @@ export default function HomeContent() {
     useState<ScrapeResult | null>(null);
   const [albertsonsResult, setAlbertsonsResult] =
     useState<ScrapeResult | null>(null);
-  const [lastUpdatedLabel, setLastUpdatedLabel] = useState<string | null>(null);
-  const [refreshCountdown, setRefreshCountdown] = useState<string | null>(null);
-  // Whether each store's visible flyer came from the local cache (vs a fresh
-  // server fetch) - used for the "(from cache)" hint in the header.
-  const [cachedSource, setCachedSource] = useState<
-    Partial<Record<StoreKey, "cache" | "fresh">>
-  >({});
-
   const getCacheKey = (store: StoreKey) => `flyers-cache:${store}`;
-
-  const resultFor = (store: StoreKey): ScrapeResult | null => {
-    switch (store) {
-      case "food-coop":
-        return foodCoopResult;
-      case "shop-n-kart":
-        return shopNKartResult;
-      case "market-of-choice":
-        return marketOfChoiceResult;
-      case "albertsons":
-        return albertsonsResult;
-    }
-  };
 
   // Read the persisted cache: in-memory Map first, then IndexedDB (which can
   // hold the large flyer payloads that overflow localStorage).
   const getCachedResult = async (store: StoreKey) => {
     const memoryCached = flyerCache.get(store);
-    if (
-      memoryCached &&
-      Date.now() - memoryCached.savedAt <= FLYER_CACHE_TTL_MS
-    ) {
-      return memoryCached.data;
-    }
-
     if (memoryCached) {
-      flyerCache.delete(store);
+      return memoryCached.data;
     }
 
     try {
@@ -150,10 +127,6 @@ export default function HomeContent() {
         data: ScrapeResult;
       }>(getCacheKey(store));
       if (!cachedItem) {
-        return null;
-      }
-
-      if (Date.now() - cachedItem.savedAt > FLYER_CACHE_TTL_MS) {
         return null;
       }
 
@@ -190,91 +163,8 @@ export default function HomeContent() {
     }
   };
 
-  const formatLastUpdated = (timestamp?: string) => {
-    if (!timestamp) {
-      return null;
-    }
-
-    const date = new Date(timestamp);
-    if (Number.isNaN(date.getTime())) {
-      return null;
-    }
-
-    return `Last updated ${date.toLocaleTimeString([], {
-      hour: "numeric",
-      minute: "2-digit",
-    })}`;
-  };
-
-  const formatRefreshCountdown = (timestamp?: string) => {
-    if (!timestamp) {
-      return null;
-    }
-
-    const date = new Date(timestamp);
-    if (Number.isNaN(date.getTime())) {
-      return null;
-    }
-
-    const expiresAt = date.getTime() + FLYER_CACHE_TTL_MS;
-    const remainingMs = expiresAt - Date.now();
-
-    if (remainingMs <= 0) {
-      return "Refresh available now";
-    }
-
-    const remainingHours = Math.floor(remainingMs / (1000 * 60 * 60));
-    const remainingMinutes = Math.floor(
-      (remainingMs % (1000 * 60 * 60)) / (1000 * 60),
-    );
-
-    if (remainingHours > 0) {
-      return `${remainingHours}h ${remainingMinutes}m until refresh`;
-    }
-
-    return `${remainingMinutes}m until refresh`;
-  };
-
-  // A successful flyer result is "fresh" until its recorded timestamp is
-  // older than the TTL. Error results are never fresh so they get retried.
-  const isResultFresh = (result: ScrapeResult | null) => {
-    if (!result?.success || !result.timestamp) {
-      return false;
-    }
-    const fetchedAt = new Date(result.timestamp).getTime();
-    if (Number.isNaN(fetchedAt)) {
-      return false;
-    }
-    return Date.now() - fetchedAt <= FLYER_CACHE_TTL_MS;
-  };
-
-  // Age of a result by the server timestamp it carries (Infinity when absent).
-  const resultAgeMs = (result: ScrapeResult) => {
-    const fetchedAt = new Date(result.timestamp).getTime();
-    return Number.isNaN(fetchedAt) ? Infinity : Date.now() - fetchedAt;
-  };
-
-  // A fresh result is only trustworthy once the probe confirmed its version
-  // marker. `markersMatch` is null when the probe could not tell, and then the
-  // cache is trusted only briefly - otherwise a failed probe would hide a new
-  // flyer for the rest of the TTL and no reload could fix it.
-  const isCacheTrusted = (
-    result: ScrapeResult,
-    markersMatch: boolean | null,
-  ) =>
-    markersMatch === true ||
-    (markersMatch === null &&
-      resultAgeMs(result) < UNVERIFIED_TRUST_MS);
-
-  const paintResult = (
-    store: StoreKey,
-    result: ScrapeResult,
-    source: "cache" | "fresh",
-  ) => {
+  const paintResult = (store: StoreKey, result: ScrapeResult) => {
     applyStoreResult(store, result);
-    setLastUpdatedLabel(formatLastUpdated(result.timestamp));
-    setRefreshCountdown(formatRefreshCountdown(result.timestamp));
-    setCachedSource((prev) => ({ ...prev, [store]: source }));
   };
 
   // One version marker: null means the probe couldn't find it on the store's
@@ -385,140 +275,99 @@ export default function HomeContent() {
     return await response.json();
   };
 
-  // Ensure a store's flyer is current. Skip the server entirely when the
-  // cached copy is fresh and (when a check is available) still matches the
-  // live markers. Download the full flyer only when it actually changed,
-  // the cache is missing, or it's older than the TTL.
-  const loadStoreFlyers = async (
+  const fetchAndPaint = async (
     store: StoreKey,
-    check?: FlyerCheck | null,
+    base: ScrapeResult | null,
   ) => {
-    const current = resultFor(store);
-
-    // Fast path: fresh in-memory result that still matches the markers we
-    // were given (or no check supplied = plain tab switch) - nothing to
-    // download. A null/absent check skips the marker comparison.
-    if (
-      current &&
-      isResultFresh(current) &&
-      isCacheTrusted(
-        current,
-        check ? flyerMarkersMatch(store, check, current) : null,
-      )
-    ) {
-      paintResult(store, current, cachedSource[store] ?? "cache");
-      return;
-    }
-
-    setIsLoadingFlyers(true);
     try {
-      const base = current ?? (await getCachedResult(store));
-      const resolvedCheck =
-        check !== undefined ? check : await fetchFlyerCheck();
-      const sameVersion =
-        !!base &&
-        isResultFresh(base) &&
-        isCacheTrusted(
-          base,
-          resolvedCheck ? flyerMarkersMatch(store, resolvedCheck, base) : null,
-        );
-
-      if (sameVersion) {
-        paintResult(store, base, "cache");
-        return;
-      }
-
       const fresh = await fetchStoreData(store);
       if (fresh.success) {
-        paintResult(store, fresh, "fresh");
-        void setCachedResult(store, fresh);
+        paintResult(store, fresh);
+        await setCachedResult(store, fresh);
       } else if (base) {
-        // Server had a problem; keep showing the last known good flyer.
-        paintResult(store, base, "cache");
+        paintResult(store, base);
       } else {
-        paintResult(store, fresh, "fresh");
+        paintResult(store, fresh);
       }
     } catch (error) {
-      // Only surface an error screen when there's nothing cached at all.
-      if (!resultFor(store)) {
-        const fallbackError: ScrapeResult = {
+      if (base) {
+        paintResult(store, base);
+      } else {
+        paintResult(store, {
           success: false,
           message: "Failed to connect",
           timestamp: new Date().toISOString(),
           error: error instanceof Error ? error.message : "Unknown error",
-        };
-        paintResult(store, fallbackError, "fresh");
+        });
       }
-    } finally {
-      setIsLoadingFlyers(false);
     }
   };
 
-  // Auto-load all stores on mount: paint whatever is cached instantly, then
-  // run one cheap marker check and download only what changed.
+  // Only flyers within a day of their end date need checking; throttle those
+  // checks to once per 30 minutes (persisted across reloads) and keep checking
+  // until a new date range appears.
+  const runScheduledCheck = async () => {
+    const now = Date.now();
+    const cached = await Promise.all(STORES.map(getCachedResult));
+    const due = STORES.map((store, index) => ({
+      store,
+      base: cached[index],
+    })).filter(
+      (entry): entry is { store: StoreKey; base: ScrapeResult } =>
+        !!entry.base && needsUpdateCheck(entry.base, now),
+    );
+    if (due.length === 0) return;
+    if (now - readLastCheck() < CHECK_INTERVAL_MS) return;
+    writeLastCheck(now);
+    const check = await fetchFlyerCheck();
+    if (!check) return;
+    await Promise.all(
+      due.map(async ({ store, base }) => {
+        if (!base.dateRange || flyerMarkersMatch(store, check, base) === false) {
+          await fetchAndPaint(store, base);
+        }
+      }),
+    );
+  };
+
+  // Paint cached flyers instantly, fetch only stores with no cache, and check
+  // again every 30 minutes once a flyer is near its final day.
   useEffect(() => {
     const loadAll = async () => {
       setIsLoadingFlyers(true);
       try {
         const cached = await Promise.all(STORES.map(getCachedResult));
-        cached.forEach((result, i) => {
-          if (result) {
-            paintResult(STORES[i], result, "cache");
+        cached.forEach((result, index) => {
+          if (result?.success) {
+            paintResult(STORES[index], result);
           }
         });
 
-        const check = await fetchFlyerCheck();
-        await Promise.all(STORES.map((s) => loadStoreFlyers(s, check)));
-      } catch (error) {
-        const fallbackError: ScrapeResult = {
-          success: false,
-          message: "Failed to connect",
-          timestamp: new Date().toISOString(),
-          error: error instanceof Error ? error.message : "Unknown error",
-        };
-        STORES.forEach((store) => {
-          if (!resultFor(store)) {
-            paintResult(store, fallbackError, "fresh");
-          }
-        });
-        setLastUpdatedLabel(formatLastUpdated(fallbackError.timestamp));
-        setRefreshCountdown(formatRefreshCountdown(fallbackError.timestamp));
+        await runScheduledCheck();
+        await Promise.all(
+          STORES.map(async (store, index) => {
+            const base = cached[index];
+            if (!base?.success) {
+              await fetchAndPaint(store, null);
+            }
+          }),
+        );
       } finally {
         setIsLoadingFlyers(false);
       }
     };
 
-    loadAll();
+    void loadAll();
+    const timer = setInterval(() => {
+      void runScheduledCheck();
+    }, CHECK_INTERVAL_MS);
+    return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // After switching to a store that's only showing cached data, quietly
-  // re-validate it in the background: cheap marker check, and only download
-  // the full flyer if a new version actually appeared.
-  useEffect(() => {
-    const store = ACTIVE_STORE_KEYS[activeStoreTab];
-    const current = resultFor(store);
-    if (
-      !current ||
-      !isResultFresh(current) ||
-      cachedSource[store] !== "cache"
-    ) {
-      return;
-    }
-    // Defer so the effect itself never sets state synchronously.
-    const timer = setTimeout(() => {
-      void loadStoreFlyers(store, null);
-    }, 0);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeStoreTab]);
 
   function onPdfError(error: Error): void {
     console.error("PDF rendering error:", error);
   }
-
-  const activeStoreKey = ACTIVE_STORE_KEYS[activeStoreTab];
-  const showingFromCache = cachedSource[activeStoreKey] === "cache";
 
   return (
     <div className="min-h-screen py-8 px-3 sm:px-6 lg:px-8">
@@ -615,31 +464,12 @@ export default function HomeContent() {
                       </p>
                     )}
                   </div>
-                  <div className="flex flex-col items-start gap-0.5 text-left sm:items-end sm:text-right sm:shrink-0">
-                    {lastUpdatedLabel && (
-                      <span className="text-[11px] font-medium text-muted-foreground/70 uppercase tracking-wider">
-                        {lastUpdatedLabel}
-                        {showingFromCache
-                          ? isLoadingFlyers
-                            ? " · checking for a newer flyer"
-                            : " · from cache"
-                          : ""}
-                      </span>
-                    )}
-                    {refreshCountdown && (
-                      <span className="text-[11px] text-muted-foreground/50">
-                        {refreshCountdown}
-                      </span>
-                    )}
-                  </div>
+
                 </div>
 
                 <Tabs
                   value={activeStoreTab}
-                  onValueChange={(value) => {
-                    setActiveStoreTab(value);
-                    void loadStoreFlyers(ACTIVE_STORE_KEYS[value]);
-                  }}
+                  onValueChange={setActiveStoreTab}
                   className="flex flex-col"
                 >
                   <div className="px-5 pt-5">
