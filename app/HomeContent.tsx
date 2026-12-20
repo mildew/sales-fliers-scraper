@@ -69,7 +69,10 @@ const flyerCache = new Map<StoreKey, { savedAt: number; data: ScrapeResult }>();
 interface FlyerCheck {
   shopNKart: { dateRange: string | null; ionDateRange: string | null };
   marketOfChoice: { pdfDate: string | null };
-  ashlandCoop: { mainFlyerFileName: string | null };
+  ashlandCoop: {
+    mainFlyerFileName: string | null;
+    dateRange: string | null;
+  };
   albertsons?: { publicationId: number | null };
 }
 
@@ -293,9 +296,15 @@ export default function HomeContent() {
     result: ScrapeResult,
   ): boolean | null => {
     if (store === "food-coop") {
-      return markerMatches(
-        check.ashlandCoop.mainFlyerFileName,
-        result.pdfFileName,
+      // Compare the date marker too: an older cached copy (predating the
+      // dateRange field) must refresh instead of looking current just because
+      // the PDF filename is unchanged.
+      return anyMismatch(
+        markerMatches(
+          check.ashlandCoop.mainFlyerFileName,
+          result.pdfFileName,
+        ),
+        markerMatches(check.ashlandCoop.dateRange ?? null, result.dateRange),
       );
     }
     if (store === "shop-n-kart") {

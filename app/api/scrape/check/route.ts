@@ -33,6 +33,7 @@ export async function POST() {
       },
       ashlandCoop: {
         mainFlyerFileName: ashlandCoop.mainFlyerFileName,
+        dateRange: ashlandCoop.mainFlyerDateRange,
       },
       albertsons: {
         publicationId: albertsons?.publicationId ?? null,
