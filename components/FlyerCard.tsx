@@ -233,11 +233,11 @@ export default function FlyerCard({
               <Button
                 variant="secondary"
                 size="icon"
-                className="hidden h-10 w-10 shrink-0 rounded-full shadow-sm hover:bg-accent sm:inline-flex"
+                className="hidden h-11 w-11 shrink-0 rounded-full shadow-sm hover:bg-accent sm:inline-flex"
                 aria-label="Close flyer"
                 title="Close (Esc)"
               >
-                <X className="h-5 w-5" />
+                <X className="h-6 w-6" />
               </Button>
             </DialogClose>
           </div>

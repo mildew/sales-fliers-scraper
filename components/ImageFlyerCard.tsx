@@ -317,11 +317,11 @@ export default function ImageFlyerCard({
               <Button
                 variant="secondary"
                 size="icon"
-                className="hidden h-10 w-10 shrink-0 rounded-full shadow-sm hover:bg-accent sm:inline-flex"
+                className="hidden h-11 w-11 shrink-0 rounded-full shadow-sm hover:bg-accent sm:inline-flex"
                 aria-label="Close flyer"
                 title="Close (Esc)"
               >
-                <X className="h-5 w-5" />
+                <X className="h-6 w-6" />
               </Button>
             </DialogClose>
           </div>
@@ -344,19 +344,19 @@ export default function ImageFlyerCard({
             {/* Desktop floating zoom status and reset */}
             <div className="hidden sm:flex absolute top-3 left-3 right-3 items-start justify-between gap-2 z-10 pointer-events-none">
               <div className="pointer-events-auto flex items-center gap-1 bg-secondary/50 rounded-full p-1 border border-border/50 backdrop-blur-sm shadow-sm">
-                <div className="flex items-center justify-center min-w-10 px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground select-none">
+                <div className="flex items-center justify-center min-w-12 px-2 text-sm font-medium tabular-nums text-muted-foreground select-none">
                   {Math.round(scale * 100)}%
                 </div>
-                <div className="w-px h-4 bg-border mx-0.5" />
+                <div className="w-px h-5 bg-border mx-0.5" />
                 <Button
                   variant="ghost"
-                  size="icon-sm"
-                  className="hover:bg-accent"
+                  size="icon"
+                  className="h-10 w-10 hover:bg-accent"
                   onClick={handleReset}
                   disabled={scale === 1 && position.x === 0 && position.y === 0}
                   title="Reset Zoom"
                 >
-                  <RotateCcw className="h-4 w-4" />
+                  <RotateCcw className="h-5 w-5" />
                   <span className="sr-only">Reset</span>
                 </Button>
               </div>
@@ -389,20 +389,20 @@ export default function ImageFlyerCard({
           {/* Mobile controls: bottom bar so nothing covers the flyer */}
           <div className="sm:hidden flex items-center justify-between gap-2 px-3 py-2 border-t border-border/60 bg-background/80 backdrop-blur-md z-10">
             <div className="flex items-center gap-1 bg-secondary/50 rounded-full p-1 border border-border/50">
-              <div className="flex min-w-10 items-center justify-center px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground select-none">
+              <div className="flex min-w-12 items-center justify-center px-2 text-sm font-medium tabular-nums text-muted-foreground select-none">
                 {Math.round(scale * 100)}%
               </div>
-              <div className="w-px h-4 bg-border mx-0.5" />
+              <div className="w-px h-5 bg-border mx-0.5" />
               <Button
                 variant="ghost"
-                size="icon-sm"
-                className="hover:bg-accent"
+                size="icon"
+                className="h-10 w-10 hover:bg-accent"
                 onClick={handleReset}
                 disabled={scale === 1 && position.x === 0 && position.y === 0}
                 title="Reset Zoom"
                 aria-label="Reset Zoom"
               >
-                <RotateCcw className="h-4 w-4" />
+                <RotateCcw className="h-5 w-5" />
                 <span className="sr-only">Reset</span>
               </Button>
             </div>
@@ -410,11 +410,11 @@ export default function ImageFlyerCard({
               <Button
                 variant="secondary"
                 size="sm"
-                className="h-10 rounded-full gap-1 px-4 shadow-sm hover:bg-accent"
+                className="h-11 rounded-full gap-1.5 px-4 text-base shadow-sm hover:bg-accent"
                 aria-label="Close flyer"
                 title="Close flyer"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
                 Close
               </Button>
             </DialogClose>
