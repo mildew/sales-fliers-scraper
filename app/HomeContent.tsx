@@ -50,6 +50,47 @@ const STORES: StoreKey[] = [
   "albertsons",
 ];
 
+const STORE_TAB_VALUES = [
+  "ashland-food-coop",
+  "shop-n-kart",
+  "market-of-choice",
+  "albertsons",
+];
+const STORE_SLUG_BY_TAB: Record<string, string> = {
+  "ashland-food-coop": "coop",
+  "shop-n-kart": "shop-n-kart",
+  "market-of-choice": "market-of-choice",
+  albertsons: "albertsons",
+};
+const TAB_BY_STORE_SLUG: Record<string, string> = {
+  coop: "ashland-food-coop",
+  "ashland-food-coop": "ashland-food-coop",
+  "food-coop": "ashland-food-coop",
+  "shop-n-kart": "shop-n-kart",
+  "market-of-choice": "market-of-choice",
+  market: "market-of-choice",
+  moc: "market-of-choice",
+  albertsons: "albertsons",
+};
+const LAST_STORE_KEY = "flyers-last-store";
+
+function readLastStoreTab(): string | null {
+  try {
+    const value = window.localStorage.getItem(LAST_STORE_KEY);
+    return value && STORE_TAB_VALUES.includes(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLastStoreTab(tab: string): void {
+  try {
+    window.localStorage.setItem(LAST_STORE_KEY, tab);
+  } catch {
+    // Storage disabled: the URL parameter still carries the store.
+  }
+}
+
 const LAST_CHECK_KEY = "flyers-last-check-at";
 const flyerCache = new Map<StoreKey, { savedAt: number; data: ScrapeResult }>();
 
@@ -96,10 +137,19 @@ export default function HomeContent() {
     } else if (value === "list") {
       router.push("/?tab=list");
     } else {
-      router.push("/");
+      router.push("/deals");
     }
   };
-  const [activeStoreTab, setActiveStoreTab] = useState("ashland-food-coop");
+  const storeFromUrl = (() => {
+    const slug = searchParams.get("store")?.trim().toLowerCase();
+    return slug ? (TAB_BY_STORE_SLUG[slug] ?? null) : null;
+  })();
+  const pageFromUrl = searchParams.get("page");
+  const deepLinkPage =
+    pageFromUrl && /^\d+$/.test(pageFromUrl) ? Math.max(1, Number(pageFromUrl)) : null;
+  const [activeStoreTab, setActiveStoreTab] = useState(
+    () => storeFromUrl ?? readLastStoreTab() ?? "ashland-food-coop",
+  );
   const [isLoadingFlyers, setIsLoadingFlyers] = useState(false);
   const [foodCoopResult, setFoodCoopResult] = useState<ScrapeResult | null>(
     null,
@@ -112,6 +162,88 @@ export default function HomeContent() {
   const [albertsonsResult, setAlbertsonsResult] =
     useState<ScrapeResult | null>(null);
   const getCacheKey = (store: StoreKey) => `flyers-cache:${store}`;
+
+  const handleStoreTabChange = (value: string) => {
+    setActiveStoreTab(value);
+    writeLastStoreTab(value);
+    const params = new URLSearchParams(window.location.search);
+    params.set("store", STORE_SLUG_BY_TAB[value]);
+    params.delete("page");
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+
+  useEffect(() => {
+    writeLastStoreTab(activeStoreTab);
+  }, [activeStoreTab]);
+
+  // Make sure the address bar carries the selected store on first load too, so
+  // copying it (or the Copy link button) is shareable.
+  useEffect(() => {
+    if (pageTab !== "deals") return;
+    const params = new URLSearchParams(window.location.search);
+    const slug = params.get("store")?.trim().toLowerCase();
+    if (slug && TAB_BY_STORE_SLUG[slug] === activeStoreTab) return;
+    params.set("store", STORE_SLUG_BY_TAB[activeStoreTab]);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Remember the list scroll position per page tab.
+  useEffect(() => {
+    const key = `flyers-scroll:${pageTab}`;
+    let saveTimer: number | null = null;
+    const save = () => {
+      try {
+        window.localStorage.setItem(key, String(Math.round(window.scrollY)));
+      } catch {
+        // Ignore storage failures.
+      }
+    };
+    const onScroll = () => {
+      if (saveTimer !== null) return;
+      saveTimer = window.setTimeout(() => {
+        saveTimer = null;
+        save();
+      }, 120);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pagehide", save);
+
+    let cancelled = false;
+    let attempts = 0;
+    let restoreTimer: number | null = null;
+    const restore = () => {
+      if (cancelled) return;
+      let saved = 0;
+      try {
+        saved = Number(window.localStorage.getItem(key)) || 0;
+      } catch {
+        saved = 0;
+      }
+      if (saved <= 0) return;
+      if (document.documentElement.scrollHeight >= saved + window.innerHeight) {
+        window.scrollTo({ top: saved, behavior: "auto" });
+        return;
+      }
+      if (attempts < 10) {
+        attempts += 1;
+        restoreTimer = window.setTimeout(restore, 200);
+      }
+    };
+    restoreTimer = window.setTimeout(restore, 50);
+
+    return () => {
+      cancelled = true;
+      if (restoreTimer !== null) window.clearTimeout(restoreTimer);
+      if (saveTimer !== null) {
+        window.clearTimeout(saveTimer);
+        save();
+      }
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pagehide", save);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageTab]);
 
   // Read the persisted cache: in-memory Map first, then IndexedDB (which can
   // hold the large flyer payloads that overflow localStorage).
@@ -466,7 +598,7 @@ export default function HomeContent() {
               <div className="rounded-2xl border border-border/60 bg-card overflow-hidden">
                 <Tabs
                   value={activeStoreTab}
-                  onValueChange={setActiveStoreTab}
+                  onValueChange={handleStoreTabChange}
                   className="flex flex-col"
                 >
                   <div className="px-4 pt-4 sm:px-5 sm:pt-5">
@@ -517,6 +649,17 @@ export default function HomeContent() {
                             pdfFileName={foodCoopResult.pdfFileName}
                             dateRange={foodCoopResult.dateRange}
                             url={foodCoopResult.mainFlyerLink}
+                            storeSlug="coop"
+                            rememberKey="coop"
+                            initialPage={
+                              activeStoreTab === "ashland-food-coop"
+                                ? (deepLinkPage ?? undefined)
+                                : undefined
+                            }
+                            openOnLoad={
+                              activeStoreTab === "ashland-food-coop" &&
+                              deepLinkPage !== null
+                            }
                             onPdfError={onPdfError}
                           />
                         </div>
@@ -550,6 +693,7 @@ export default function HomeContent() {
                               imageFileName={shopNKartResult.flyerFileName}
                               url={shopNKartResult.flyerUrl}
                               dateRange={shopNKartResult.dateRange}
+                              storeSlug="shop-n-kart"
                             />
                           )}
                           {shopNKartResult.ionFlyerData && (
@@ -560,6 +704,7 @@ export default function HomeContent() {
                               imageFileName={shopNKartResult.ionFileName}
                               url={shopNKartResult.ionUrl}
                               dateRange={shopNKartResult.ionDateRange}
+                              storeSlug="shop-n-kart"
                             />
                           )}
                         </div>
@@ -596,6 +741,17 @@ export default function HomeContent() {
                               marketOfChoiceResult.dateRange || "Current Week"
                             }
                             url="https://marketofchoice.com/specials/weekly/"
+                            storeSlug="market-of-choice"
+                            rememberKey="market-of-choice"
+                            initialPage={
+                              activeStoreTab === "market-of-choice"
+                                ? (deepLinkPage ?? undefined)
+                                : undefined
+                            }
+                            openOnLoad={
+                              activeStoreTab === "market-of-choice" &&
+                              deepLinkPage !== null
+                            }
                             onPdfError={onPdfError}
                           />
                         </div>
@@ -627,6 +783,17 @@ export default function HomeContent() {
                             pdfFileName={albertsonsResult.pdfFileName}
                             dateRange={albertsonsResult.dateRange}
                             url="https://www.albertsons.com/weeklyad"
+                            storeSlug="albertsons"
+                            rememberKey="albertsons"
+                            initialPage={
+                              activeStoreTab === "albertsons"
+                                ? (deepLinkPage ?? undefined)
+                                : undefined
+                            }
+                            openOnLoad={
+                              activeStoreTab === "albertsons" &&
+                              deepLinkPage !== null
+                            }
                             onPdfError={onPdfError}
                           />
                         </div>

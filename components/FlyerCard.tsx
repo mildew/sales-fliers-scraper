@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Dialog,
   DialogClose,
@@ -9,7 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import PDFViewer from "@/app/components/PDFViewer";
 import { Button } from "./ui/button";
-import { X } from "lucide-react";
+import { Check, Link2, X } from "lucide-react";
 
 interface FlyerCardProps {
   title: string;
@@ -19,6 +20,10 @@ interface FlyerCardProps {
   pdfFileName?: string;
   url?: string;
   dateRange?: string;
+  storeSlug?: string;
+  rememberKey?: string;
+  initialPage?: number;
+  openOnLoad?: boolean;
   onDocumentLoadSuccess?: (numPages: number) => void;
   onPdfError?: (error: Error) => void;
 }
@@ -31,11 +36,79 @@ export default function FlyerCard({
   pdfFileName,
   url,
   dateRange,
+  storeSlug,
+  rememberKey,
+  initialPage,
+  openOnLoad,
   onDocumentLoadSuccess,
   onPdfError,
 }: FlyerCardProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const [isOpen, setIsOpen] = useState(!!openOnLoad);
+  const pageStorageKey = rememberKey
+    ? `flyers-last-page:${rememberKey}:${pdfFileName ?? ""}:${dateRange ?? ""}`
+    : "";
+  const [currentPage, setCurrentPage] = useState(() => {
+    if (initialPage && initialPage > 0) return initialPage;
+    if (!pageStorageKey || typeof window === "undefined") return 1;
+    try {
+      const stored = Number(window.localStorage.getItem(pageStorageKey));
+      return Number.isInteger(stored) && stored > 0 ? stored : 1;
+    } catch {
+      return 1;
+    }
+  });
+  const [copied, setCopied] = useState(false);
   const pdfSource = pdfData ?? pdfUrl;
+
+  useEffect(() => {
+    if (!storeSlug) return;
+    const params = new URLSearchParams(window.location.search);
+    let changed = false;
+    if (isOpen) {
+      if (params.get("store") !== storeSlug) {
+        params.set("store", storeSlug);
+        changed = true;
+      }
+      if (params.get("page") !== String(currentPage)) {
+        params.set("page", String(currentPage));
+        changed = true;
+      }
+    } else if (params.has("page")) {
+      params.delete("page");
+      changed = true;
+    }
+    if (changed) {
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, {
+        scroll: false,
+      });
+    }
+  }, [isOpen, currentPage, storeSlug, pathname, router]);
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    if (!pageStorageKey || typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(pageStorageKey, String(page));
+    } catch {
+      // Ignore storage failures.
+    }
+  };
+
+  const handleCopyLink = async () => {
+    const link = new URL("/deals", window.location.origin);
+    if (storeSlug) link.searchParams.set("store", storeSlug);
+    link.searchParams.set("page", String(currentPage));
+    try {
+      await navigator.clipboard.writeText(link.toString());
+    } catch {
+      // Clipboard may be unavailable; still show feedback.
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1500);
+  }; 
 
   // Extract date from URL or filename
   const extractDateFromUrl = (url?: string): string | null => {
@@ -229,6 +302,23 @@ export default function FlyerCard({
                 {extractedDate}
               </span>
             )}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleCopyLink}
+              className="h-11 shrink-0 gap-1.5 rounded-full px-3 shadow-sm hover:bg-accent"
+              aria-label="Copy link to this flyer page"
+              title="Copy link to this flyer page"
+            >
+              {copied ? (
+                <Check className="h-5 w-5" />
+              ) : (
+                <Link2 className="h-5 w-5" />
+              )}
+              <span className="hidden text-sm sm:inline">
+                {copied ? "Copied" : "Copy link"}
+              </span>
+            </Button>
             <DialogClose asChild>
               <Button
                 variant="secondary"
@@ -245,6 +335,8 @@ export default function FlyerCard({
             {pdfSource ? (
               <PDFViewer
                 file={pdfSource}
+                initialPage={currentPage}
+                onPageChange={handlePageChange}
                 onDocumentLoadSuccess={onDocumentLoadSuccess}
                 onError={onPdfError}
                 onClose={() => setIsOpen(false)}

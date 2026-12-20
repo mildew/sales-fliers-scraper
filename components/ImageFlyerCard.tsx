@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "./ui/button";
-import { RotateCcw, X } from "lucide-react";
+import { Check, Link2, RotateCcw, X } from "lucide-react";
 
 interface ImageFlyerCardProps {
   title: string;
@@ -17,6 +17,7 @@ interface ImageFlyerCardProps {
   imageFileName?: string;
   url?: string;
   dateRange?: string;
+  storeSlug?: string;
 }
 
 export default function ImageFlyerCard({
@@ -26,8 +27,21 @@ export default function ImageFlyerCard({
   imageFileName,
   url,
   dateRange,
+  storeSlug,
 }: ImageFlyerCardProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const handleCopyLink = async () => {
+    const link = new URL("/deals", window.location.origin);
+    if (storeSlug) link.searchParams.set("store", storeSlug);
+    try {
+      await navigator.clipboard.writeText(link.toString());
+    } catch {
+      // Clipboard may be unavailable; still show feedback.
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1500);
+  };
   const displayDateRange = dateRange
     ? dateRange.replace(/(?:,\s*|\s+)\d{4}$/, "")
     : null;
@@ -313,6 +327,23 @@ export default function ImageFlyerCard({
                 {displayDateRange}
               </span>
             )}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleCopyLink}
+              className="h-11 shrink-0 gap-1.5 rounded-full px-3 shadow-sm hover:bg-accent"
+              aria-label="Copy link to this flyer"
+              title="Copy link to this flyer"
+            >
+              {copied ? (
+                <Check className="h-5 w-5" />
+              ) : (
+                <Link2 className="h-5 w-5" />
+              )}
+              <span className="hidden text-sm sm:inline">
+                {copied ? "Copied" : "Copy link"}
+              </span>
+            </Button>
             <DialogClose asChild>
               <Button
                 variant="secondary"

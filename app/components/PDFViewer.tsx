@@ -8,6 +8,8 @@ import { RotateCcw, ChevronLeft, ChevronRight, X } from "lucide-react";
 
 interface PDFViewerProps {
   file: string;
+  initialPage?: number;
+  onPageChange?: (page: number) => void;
   onDocumentLoadSuccess?: (numPages: number) => void;
   onError?: (error: Error) => void;
   onClose?: () => void;
@@ -160,6 +162,8 @@ async function renderPageCanvas(
 
 export default function PDFViewer({
   file,
+  initialPage,
+  onPageChange,
   onDocumentLoadSuccess,
   onError,
   onClose,
@@ -210,8 +214,11 @@ export default function PDFViewer({
   }, [viewScale, position]);
 
   // Latest callbacks without re-running the load/render effects on parent renders.
+  const initialPageRef = useRef(initialPage);
   const onDocumentLoadSuccessRef = useRef(onDocumentLoadSuccess);
   onDocumentLoadSuccessRef.current = onDocumentLoadSuccess;
+  const onPageChangeRef = useRef(onPageChange);
+  onPageChangeRef.current = onPageChange;
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
 
@@ -238,6 +245,9 @@ export default function PDFViewer({
         if (cancelled) return;
         setPdfDoc(pdf);
         setNumPages(pdf.numPages);
+        setPageNumber(
+          Math.min(Math.max(1, initialPageRef.current ?? 1), pdf.numPages),
+        );
         onDocumentLoadSuccessRef.current?.(pdf.numPages);
       } catch (error) {
         if (cancelled) return;
@@ -399,6 +409,10 @@ export default function PDFViewer({
     positionRef.current = { x: 0, y: 0 };
     setPosition({ x: 0, y: 0 });
   }, [pageNumber]);
+
+  useEffect(() => {
+    if (numPages > 0) onPageChangeRef.current?.(pageNumber);
+  }, [pageNumber, numPages]);
 
   const changePage = (offset: number) => {
     setPageNumber((prevPageNumber) => {
