@@ -9,7 +9,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "./ui/button";
-import { Check, Link2, RotateCcw, X } from "lucide-react";
+import { Check, Link2, Plus, RotateCcw, X } from "lucide-react";
+import { addShoppingItem, type ShoppingStore } from "@/lib/shopping-list";
 
 interface ImageFlyerCardProps {
   title: string;
@@ -38,6 +39,27 @@ export default function ImageFlyerCard({
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(!!openOnLoad);
   const [copied, setCopied] = useState(false);
+  const [quickAddText, setQuickAddText] = useState("");
+  const [quickAdded, setQuickAdded] = useState(false);
+  const quickAddInputRef = useRef<HTMLInputElement>(null);
+  const shoppingStore: ShoppingStore | undefined =
+    storeSlug === "coop"
+      ? "food-coop"
+      : storeSlug === "shop-n-kart" ||
+          storeSlug === "market-of-choice" ||
+          storeSlug === "albertsons"
+        ? storeSlug
+        : undefined;
+  const handleQuickAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!shoppingStore) return;
+    const item = addShoppingItem(shoppingStore, quickAddText);
+    if (!item) return;
+    setQuickAddText("");
+    setQuickAdded(true);
+    window.setTimeout(() => setQuickAdded(false), 1500);
+    quickAddInputRef.current?.focus();
+  };
   const handleCopyLink = async () => {
     const link = new URL("/deals", window.location.origin);
     if (storeSlug) link.searchParams.set("store", storeSlug);
@@ -487,6 +509,38 @@ export default function ImageFlyerCard({
               </Button>
             </DialogClose>
           </div>
+
+          {shoppingStore && (
+            <form
+              onSubmit={handleQuickAdd}
+              className="flex items-center gap-2 border-t border-border/60 bg-background/80 px-3 py-2 backdrop-blur-md"
+            >
+              <input
+                ref={quickAddInputRef}
+                type="text"
+                value={quickAddText}
+                onChange={(e) => setQuickAddText(e.target.value)}
+                placeholder="Add an item to your shopping list…"
+                aria-label="Add an item to your shopping list"
+                className="h-11 min-w-0 flex-1 rounded-full border border-border/60 bg-muted/40 px-4 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-ring/50 focus:outline-none focus:ring-2 focus:ring-ring/30 transition-all"
+              />
+              <Button
+                type="submit"
+                variant="secondary"
+                size="sm"
+                disabled={!quickAddText.trim()}
+                className="h-11 shrink-0 gap-1.5 rounded-full px-4 transition-all"
+                aria-label="Add item to shopping list"
+              >
+                {quickAdded ? (
+                  <Check className="size-4" />
+                ) : (
+                  <Plus className="size-4" />
+                )}
+                <span>{quickAdded ? "Added" : "Add to list"}</span>
+              </Button>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
     </>

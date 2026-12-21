@@ -17,13 +17,20 @@ import {
   Copy,
   Minus,
   Plus,
-
+  ShoppingCart,
   Download,
 } from 'lucide-react'
 import Link from 'next/link'
 import { useState, useEffect, useMemo } from 'react'
 import { toast } from '@/recipe/lib/toast'
 import { formatRecipeForDownload } from '@/recipe/utils/recipeFormatter'
+import {
+  addShoppingItems,
+  getStoreLabel,
+  SHOPPING_PREFS_KEYS,
+  SHOPPING_STORES,
+  type ShoppingStore,
+} from '@/lib/shopping-list'
 import RecipeImage from './RecipeImage'
 import {
   DropdownMenu,
@@ -127,6 +134,38 @@ const RecipeDetailsDialog = ({ isOpen, setIsOpen, recipe }: RecipeDetailsDialogP
     toast.success('Ingredients copied to clipboard!')
   }
 
+  const handleAddToShoppingList = () => {
+    let store: ShoppingStore = 'food-coop'
+    try {
+      const storedView = localStorage.getItem(SHOPPING_PREFS_KEYS.view)
+      const storedAdd = localStorage.getItem(SHOPPING_PREFS_KEYS.addStore)
+      const candidate = storedView && storedView !== 'all' ? storedView : storedAdd
+      if (SHOPPING_STORES.some((s) => s.key === candidate)) {
+        store = candidate as ShoppingStore
+      }
+    } catch {
+      // Storage disabled: default list is Food Coop.
+    }
+    const lines = Array.isArray(recipe.ingredientLines)
+      ? recipe.ingredientLines
+      : []
+    const result = addShoppingItems(store, lines, { dedupe: true })
+    const label = getStoreLabel(store)
+    if (result.added === 0 && result.skipped > 0) {
+      toast(`Ingredients are already on your ${label} list`)
+      return
+    }
+    if (result.added === 0) {
+      toast.error('No ingredients to add')
+      return
+    }
+    toast.success(
+      `Added ${result.added} ingredient${result.added === 1 ? '' : 's'} to ${label} list${
+        result.skipped ? ` · ${result.skipped} already there` : ''
+      }`,
+    )
+  }
+
   const handleDownload = async (format: 'txt' | 'md') => {
     const content = formatRecipeForDownload(recipe, format)
     const blob = new Blob([content], { type: 'text/plain' })
@@ -220,6 +259,16 @@ const RecipeDetailsDialog = ({ isOpen, setIsOpen, recipe }: RecipeDetailsDialogP
               <Button variant="outline" size="sm" onClick={handleCopyIngredients} className="gap-2">
                 <Copy className="size-4" />
                 Copy Ingredients
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleAddToShoppingList}
+                className="gap-2"
+                title="Add recipe ingredients to your shopping list"
+              >
+                <ShoppingCart className="size-4" />
+                Add to Shopping List
               </Button>
               <Link href={recipe.shareAs} target="_blank">
                 <Button variant="outline" className="gap-2">
