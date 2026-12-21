@@ -288,9 +288,15 @@ export default function ShoppingList() {
   }, []);
 
   const showUndo = (message: string, onUndo: () => void) => {
-    toast(message, {
+    const id = toast(message, {
       duration: 6000,
-      action: { label: "Undo", onClick: onUndo },
+      action: {
+        label: "Undo",
+        onClick: () => {
+          toast.dismiss(id);
+          onUndo();
+        },
+      },
     });
   };
 
