@@ -653,8 +653,10 @@ export default function PDFViewer({
       boundary = canvasRect.left + canvasRect.width / 2;
     }
     if (e.clientX < boundary) {
+      handleReset();
       previousPage();
     } else {
+      handleReset();
       nextPage();
     }
   };
