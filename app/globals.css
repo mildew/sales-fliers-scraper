@@ -745,6 +745,11 @@
    animation, drop the host opacity premultiply flash, and let the card own its
    own transitions. Scoped to `polished-sonner` so ordinary toasts are
    untouched. */
+[data-sonner-toaster] {
+  pointer-events: auto !important;
+  z-index: 2147483647 !important;
+}
+
 [data-sonner-toaster].polished-sonner [data-sonner-toast] {
   transition: transform 400ms, height 400ms, box-shadow 200ms;
 }

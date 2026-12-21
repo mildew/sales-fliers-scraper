@@ -180,7 +180,6 @@ export default function PDFViewer({
 }: PDFViewerProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const pageWrapperRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const quickAddInputRef = useRef<HTMLInputElement>(null);
   const lastRenderedPageRef = useRef(0);
@@ -364,63 +363,44 @@ export default function PDFViewer({
         canvas.height = rendered.height;
         context.drawImage(rendered, 0, 0);
 
-        const wrapper = pageWrapperRef.current;
         const previousPage = lastRenderedPageRef.current;
         lastRenderedPageRef.current = pageNumber;
-        if (wrapper) {
-          const reduceMotion = window.matchMedia(
-            "(prefers-reduced-motion: reduce)",
-          ).matches;
-          if (reduceMotion) {
-            // Still show a clear transition when the OS asks for less motion.
-            wrapper.animate(
-              [
-                { opacity: 0.25, transform: "scale(0.98)" },
-                { opacity: 1, transform: "scale(1)" },
-              ],
-              { duration: 240, easing: "ease-out" },
-            );
-          } else {
-            const forward = previousPage === 0 || pageNumber > previousPage;
-            const x = forward ? 76 : -76;
-            const rotate = forward ? -12 : 12;
-            wrapper.animate(
+        const reduceMotion = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches;
+        const forward = previousPage === 0 || pageNumber > previousPage;
+        rootRef.current
+          ?.querySelectorAll<HTMLElement>("[data-page-counter]")
+          .forEach((el) => {
+            if (!el.animate) return;
+            el.getAnimations().forEach((animation) => animation.cancel());
+            if (reduceMotion) {
+              el.animate([{ opacity: 0.45 }, { opacity: 1 }], {
+                duration: 180,
+                easing: "ease-out",
+              });
+              return;
+            }
+            const shift = forward ? 12 : -12;
+            el.animate(
               [
                 {
                   opacity: 0,
-                  transform: `perspective(1200px) translateX(${x}px) translateY(10px) scale(0.88) rotateY(${rotate}deg)`,
-                  filter: "blur(7px)",
+                  transform: `translateX(${shift}px) scale(0.9)`,
                 },
                 {
                   opacity: 1,
-                  transform:
-                    "perspective(1200px) translateX(0) translateY(0) scale(1.025) rotateY(0deg)",
-                  filter: "blur(0px)",
-                  offset: 0.68,
+                  transform: "translateX(0) scale(1.12)",
+                  offset: 0.55,
                 },
                 {
                   opacity: 1,
-                  transform:
-                    "perspective(1200px) translateX(0) translateY(0) scale(1) rotateY(0deg)",
-                  filter: "blur(0px)",
+                  transform: "translateX(0) scale(1)",
                 },
               ],
-              { duration: 460, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+              { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
             );
-            rootRef.current
-              ?.querySelectorAll<HTMLElement>("[data-page-counter]")
-              .forEach((el) => {
-                el.animate(
-                  [
-                    { transform: "scale(1)" },
-                    { transform: "scale(1.14)", offset: 0.4 },
-                    { transform: "scale(1)" },
-                  ],
-                  { duration: 300, easing: "ease-out" },
-                );
-              });
-          }
-        }
+          });
 
         // Warm adjacent pages after the current one is visible so page turns
         // are a cheap blit instead of a fresh render.
@@ -778,21 +758,19 @@ export default function PDFViewer({
             )}
           </>
         )}
-        <div ref={pageWrapperRef} className="flex h-full w-full items-center justify-center">
-          <canvas
-            ref={canvasRef}
-            className="shadow-md rounded-lg select-none"
-            draggable={false}
-            style={{
-              transform: `translate(${position.x}px, ${position.y}px) scale(${viewScale})`,
-              touchAction: "none",
-              maxWidth: "100%",
-              maxHeight: "100%",
-              width: "auto",
-              height: "auto",
-            }}
-          />
-        </div>
+        <canvas
+          ref={canvasRef}
+          className="shadow-md rounded-lg select-none"
+          draggable={false}
+          style={{
+            transform: `translate(${position.x}px, ${position.y}px) scale(${viewScale})`,
+            touchAction: "none",
+            maxWidth: "100%",
+            maxHeight: "100%",
+            width: "auto",
+            height: "auto",
+          }}
+        />
       </div>
 
       {/* Mobile controls: bottom bar so nothing covers the flyer */}
