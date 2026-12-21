@@ -1,4 +1,4 @@
-const CACHE = "grocery-deals-shell-v1";
+const CACHE = "grocery-deals-shell-v2";
 const SHELL = [
   "/",
   "/deals",

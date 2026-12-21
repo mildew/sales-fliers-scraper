@@ -367,48 +367,59 @@ export default function PDFViewer({
         const wrapper = pageWrapperRef.current;
         const previousPage = lastRenderedPageRef.current;
         lastRenderedPageRef.current = pageNumber;
-        if (
-          wrapper &&
-          !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ) {
-          const forward = previousPage === 0 || pageNumber > previousPage;
-          const x = forward ? 64 : -64;
-          const rotate = forward ? -10 : 10;
-          wrapper.animate(
-            [
-              {
-                opacity: 0,
-                transform: `perspective(1200px) translateX(${x}px) translateY(8px) scale(0.9) rotateY(${rotate}deg)`,
-                filter: "blur(6px)",
-              },
-              {
-                opacity: 1,
-                transform:
-                  "perspective(1200px) translateX(0) translateY(0) scale(1.02) rotateY(0deg)",
-                filter: "blur(0px)",
-                offset: 0.68,
-              },
-              {
-                opacity: 1,
-                transform:
-                  "perspective(1200px) translateX(0) translateY(0) scale(1) rotateY(0deg)",
-                filter: "blur(0px)",
-              },
-            ],
-            { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-          );
-          rootRef.current
-            ?.querySelectorAll<HTMLElement>("[data-page-counter]")
-            .forEach((el) => {
-              el.animate(
-                [
-                  { transform: "scale(1)" },
-                  { transform: "scale(1.14)", offset: 0.4 },
-                  { transform: "scale(1)" },
-                ],
-                { duration: 300, easing: "ease-out" },
-              );
-            });
+        if (wrapper) {
+          const reduceMotion = window.matchMedia(
+            "(prefers-reduced-motion: reduce)",
+          ).matches;
+          if (reduceMotion) {
+            // Still show a clear transition when the OS asks for less motion.
+            wrapper.animate(
+              [
+                { opacity: 0.25, transform: "scale(0.98)" },
+                { opacity: 1, transform: "scale(1)" },
+              ],
+              { duration: 240, easing: "ease-out" },
+            );
+          } else {
+            const forward = previousPage === 0 || pageNumber > previousPage;
+            const x = forward ? 76 : -76;
+            const rotate = forward ? -12 : 12;
+            wrapper.animate(
+              [
+                {
+                  opacity: 0,
+                  transform: `perspective(1200px) translateX(${x}px) translateY(10px) scale(0.88) rotateY(${rotate}deg)`,
+                  filter: "blur(7px)",
+                },
+                {
+                  opacity: 1,
+                  transform:
+                    "perspective(1200px) translateX(0) translateY(0) scale(1.025) rotateY(0deg)",
+                  filter: "blur(0px)",
+                  offset: 0.68,
+                },
+                {
+                  opacity: 1,
+                  transform:
+                    "perspective(1200px) translateX(0) translateY(0) scale(1) rotateY(0deg)",
+                  filter: "blur(0px)",
+                },
+              ],
+              { duration: 460, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+            );
+            rootRef.current
+              ?.querySelectorAll<HTMLElement>("[data-page-counter]")
+              .forEach((el) => {
+                el.animate(
+                  [
+                    { transform: "scale(1)" },
+                    { transform: "scale(1.14)", offset: 0.4 },
+                    { transform: "scale(1)" },
+                  ],
+                  { duration: 300, easing: "ease-out" },
+                );
+              });
+          }
         }
 
         // Warm adjacent pages after the current one is visible so page turns
