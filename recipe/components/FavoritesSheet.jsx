@@ -1,12 +1,10 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import { useEffect, useState } from 'react'
 import { MAX_FAVORITES } from '@/recipe/utils/consts'
-import { useWindowSize } from '@uidotdev/usehooks'
-import { Heart, Loader2, StarIcon } from 'lucide-react'
+import { Heart, Loader2 } from 'lucide-react'
 import { toast } from '@/recipe/lib/toast'
 
 import { loadFavorites } from '@/recipe/utils/favorites'
-import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet'
 import StorageIndicator from './StorageIndicator'
@@ -23,9 +21,9 @@ const FavoritesSheet = ({
 	isFavoritesLoading,
 	setIsFavoritesLoading,
 }) => {
-	const size = useWindowSize()
 	const [lastFetchTime, setLastFetchTime] = useState(0)
 	const [isHovered, setIsHovered] = useState(false)
+	const count = Object.keys(favorites).length
 
 	useEffect(() => {
 		const getFavs = async () => {
@@ -35,19 +33,18 @@ const FavoritesSheet = ({
 				const currentTime = Date.now()
 				const timeElapsed = currentTime - lastFetchTime
 
-				// Fetch only if revalidate seconds have passed
 				if (timeElapsed >= revalidate) {
 					const res = await loadFavorites()
 					if (res) {
 						setFavorites(res)
-						setLastFetchTime(currentTime) // Update the last fetch time
+						setLastFetchTime(currentTime)
 					} else {
 						toast.error('No favorites found')
 					}
 				}
 			} catch (error) {
 				console.error('Error fetching favorites:', error)
-				toast.error('Failed to load favorites from server.')
+				toast.error('Failed to load favorites.')
 			} finally {
 				setIsFavoritesLoading(false)
 			}
@@ -60,82 +57,57 @@ const FavoritesSheet = ({
 
 	return (
 		<div className="flex justify-center">
-			<Sheet
-				open={isOpen}
-				onOpenChange={() => {
-					setOpen(!isOpen)
-				}}
-			>
+			<Sheet open={isOpen} onOpenChange={(open) => setOpen(open)}>
 				<SheetTrigger asChild>
 					<Button
 						disabled={isFavoritesLoading}
 						variant="outline"
-						className="flex items-center justify-between gap-1.5 px-3 py-2 text-xs md:text-sm"
 						size="sm"
+						className="group flex h-10 items-center gap-2 rounded-full border-border/60 bg-background/60 px-3.5 text-sm shadow-xs transition-all hover:border-primary/30 hover:bg-primary/5"
 						onMouseEnter={() => setIsHovered(true)}
 						onMouseLeave={() => setIsHovered(false)}
 					>
 						{isFavoritesLoading ? (
-							<>
-								<div className="flex items-center gap-1.5">
-									<Loader2 className="size-4 animate-spin md:size-5" />
-									<span>Favorites</span>
-								</div>
-								<div className="flex items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-foreground">
-									{Object.keys(favorites).length}
-								</div>
-							</>
+							<Loader2 className="size-4 animate-spin text-primary" />
 						) : (
-							<>
-								<div className="flex items-center gap-1.5">
-									<Heart
-										style={{
-											fill: isHovered ? 'currentColor' : 'none',
-											color: isHovered ? 'red' : 'currentColor',
-											transition: 'all 0.3s ease',
-											willChange: 'transform',
-											position: 'relative',
-											zIndex: 1,
-											strokeWidth: 2,
-											stroke: isHovered ? 'black' : 'currentColor',
-										}}
-										className="size-4 md:size-5"
-										fill="none"
-										stroke="black"
-										strokeWidth={2}
-										aria-details="Heart icon"
-									/>
-									<span>Favorites</span>
-								</div>
-								<div className="flex items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-foreground">
-									{Object.keys(favorites).length}
-								</div>
-							</>
+							<Heart
+								className="size-4 text-primary transition-transform duration-200 group-hover:scale-110"
+								fill={isHovered ? 'currentColor' : 'none'}
+								strokeWidth={2}
+							/>
 						)}
+						<span className="font-medium">Favorites</span>
+						<span className="flex min-w-6 items-center justify-center rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary">
+							{count}
+						</span>
 					</Button>
 				</SheetTrigger>
-				<SheetContent side="right">
-					<SheetHeader className="space-y-1.5">
-						<SheetTitle className="select-none">
-							<div className="relative flex flex-wrap items-center justify-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 p-2.5 text-2xl md:p-4 md:text-3xl">
-								<div className="flex flex-row items-center justify-center gap-2">
-									<StarIcon
-										size={size?.width < 768 ? 28 : 32}
-										color="#FFD700" // Use gold color for the star icon
-									/>
-									<span className="font-semibold text-foreground">Favorites</span>
-								</div>
-								<Badge className="mt-1 flex border border-primary text-sm md:mt-1.5" variant="outline">
-									{Object.keys(favorites).length}/{MAX_FAVORITES}
-									<StorageIndicator />
-								</Badge>
+				<SheetContent
+					side="right"
+					className="flex w-[94vw] flex-col gap-0 overflow-hidden border-l border-border/60 bg-background/95 p-0 backdrop-blur-xl sm:max-w-md sm:rounded-l-2xl"
+				>
+					<SheetHeader className="space-y-0 border-b border-border/60 bg-gradient-to-b from-muted/60 to-background px-5 pb-4 pr-16 pt-5 text-left">
+						<div className="flex items-center gap-3">
+							<div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
+								<Heart className="size-5" fill="currentColor" />
 							</div>
-						</SheetTitle>
-						<div className="flex items-center justify-between">
-							<SheetDescription></SheetDescription>
+							<div className="min-w-0 flex-1">
+								<SheetTitle className="flex flex-wrap items-center gap-2 text-lg font-semibold tracking-tight text-foreground">
+									Favorites
+									<span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-primary">
+										{count}/{MAX_FAVORITES}
+									</span>
+								</SheetTitle>
+								<SheetDescription className="mt-0.5 text-xs text-muted-foreground">
+									Saved recipes on this device
+								</SheetDescription>
+							</div>
+							<StorageIndicator />
 						</div>
 					</SheetHeader>
-					{children}
+					<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-5 pb-5 pt-4">
+						{children}
+					</div>
 				</SheetContent>
 			</Sheet>
 		</div>

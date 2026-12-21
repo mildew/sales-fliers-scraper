@@ -2,9 +2,8 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Separator } from '@radix-ui/react-dropdown-menu'
 import { useWindowSize } from '@uidotdev/usehooks'
-import { DownloadIcon, FileText, Loader2, Trash, Trash2 } from 'lucide-react'
+import { DownloadIcon, ExternalLink, FileText, Heart, Loader2, Trash2 } from 'lucide-react'
 import { toast } from '@/recipe/lib/toast'
 import { Button } from '@/recipe/components/ui/button'
 import DeleteAllAlert from './DeleteAllAlert'
@@ -83,138 +82,147 @@ const RecipesMenu = ({
 				isFavoritesLoading={isFavoritesLoading}
 				setIsFavoritesLoading={setIsFavoritesLoading}
 			>
-				{Object.keys(favorites).length > 0 ? (
-					<div className="mb-1.5 grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
-						{/* Preview PDF Button */}
-						<Button
-							variant="outline"
-							size="sm"
-							disabled={isFavoritesLoading || isLoadingPdfDownload}
-							className="hover:scale-102 relative w-full gap-2 rounded-lg bg-white/50 shadow-lg transition-all duration-200 hover:bg-white/80 dark:bg-zinc-800/50 dark:hover:bg-zinc-800/80"
-							onClick={handlePreviewPDF}
-						>
-							<FileText className="size-5 md:size-6" />
-							<div className="md:text-md line-clamp-2 items-center text-sm">Preview</div>
-						</Button>
-
-						{/* Download PDF Button */}
-						<Button
-							variant="outline"
-							size="sm"
-							disabled={isFavoritesLoading || isLoadingPdfDownload}
-							className="hover:scale-102 relative w-full gap-2 rounded-lg bg-white/50 shadow-lg transition-all duration-200 hover:bg-white/80 dark:bg-zinc-800/50 dark:hover:bg-zinc-800/80"
-							onClick={handleDownloadPDF}
-						>
-							{isLoadingPdfDownload ? (
-								<>
-									<div className="absolute inset-0 flex items-center justify-center">
-										<span className="text-sm font-medium">{Math.round(pdfProgress)}%</span>
-									</div>
-									<Progress
-										value={Math.round(pdfProgress)}
-										className="absolute inset-x-0 bottom-0 h-1 rounded-none rounded-b-lg bg-secondary transition-all duration-300"
-									/>
-								</>
-							) : (
-								<>
-									<DownloadIcon className="size-5 md:size-6" />
-									<div className="md:text-md line-clamp-2 items-center text-sm">Download PDF</div>
-								</>
-							)}
-						</Button>
-
-						<div className="col-span-full">
-							<DeleteAllAlert
-								userEmail={userEmail}
-								setFavorites={setFavorites}
-								isFavoritesLoading={isFavoritesLoading}
-								setIsFavoritesLoading={setIsFavoritesLoading}
+				{favoriteEntries.length > 0 ? (
+					<>
+						<div className="grid shrink-0 grid-cols-2 gap-2">
+							{/* Preview PDF Button */}
+							<Button
+								variant="outline"
+								size="sm"
+								disabled={isFavoritesLoading || isLoadingPdfDownload}
+								className="h-11 w-full gap-2 rounded-xl border-border/60 bg-card text-sm font-medium shadow-xs transition-all hover:border-primary/30 hover:bg-primary/5"
+								onClick={handlePreviewPDF}
 							>
-								<Button
-									size="sm"
-									variant="destructive"
-									className="mx-auto flex w-full items-center gap-2 rounded-lg text-sm transition-all duration-200 hover:bg-red-600/90"
-									disabled={isFavoritesLoading}
-								>
-									<Trash2 className="size-5 md:size-6" />
-									<span>Delete All</span>
-								</Button>
-							</DeleteAllAlert>
-						</div>
-					</div>
-				) : (
-					<span className="text-md mt-4 flex flex-col items-center justify-center gap-2 text-center font-medium text-zinc-700 dark:text-zinc-300 md:text-lg">
-						<span>
-							You have <b>{Object.keys(favorites).length}</b> favorite recipes. Click the star button on a recipe to
-							favorite it.
-						</span>
-					</span>
-				)}
+								<FileText className="size-4 text-primary" />
+								Preview
+							</Button>
 
-				<div className="flex h-full flex-col gap-3">
-					<div
-						onScroll={(e) => {
-							const el = e.currentTarget
-							const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 320
-							if (nearBottom && visibleCount < favoriteEntries.length) {
-								setVisibleCount((count) => count + 40)
-							}
-						}}
-						className={`custom-scrollbar max-h-[64%] overflow-auto rounded-lg border bg-white/50 shadow-inner dark:bg-zinc-900/50 ${
-							Object.keys(favorites).length ? 'border-zinc-200 dark:border-zinc-800' : ''
-						}`}
-					>
-						{isFavoritesLoading ? (
-							<FavoritesSkeleton />
-						) : (
-							// Favorites list
-							<div className="flex flex-col flex-wrap rounded-lg">
-								{visibleFavorites.map(([link, { name, url }], index) => (
-									<div
-										key={link}
-										className="stagger-in overflow-auto"
-										// Fast, top-down: 25ms apart, and capped so the
-										// 30th favourite is not waiting on the first.
-										style={{ animationDelay: `${Math.min(index, 8) * 25}ms` }}
+							{/* Download PDF Button */}
+							<Button
+								variant="outline"
+								size="sm"
+								disabled={isFavoritesLoading || isLoadingPdfDownload}
+								className="relative h-11 w-full gap-2 overflow-hidden rounded-xl border-border/60 bg-card text-sm font-medium shadow-xs transition-all hover:border-primary/30 hover:bg-primary/5"
+								onClick={handleDownloadPDF}
+							>
+								{isLoadingPdfDownload ? (
+									<>
+										<span className="relative z-10 flex items-center gap-2">
+											<Loader2 className="size-4 animate-spin text-primary" />
+											{Math.round(pdfProgress)}%
+										</span>
+										<Progress
+											value={Math.round(pdfProgress)}
+											className="absolute inset-x-0 bottom-0 h-1 rounded-none bg-secondary"
+										/>
+									</>
+								) : (
+									<>
+										<DownloadIcon className="size-4 text-primary" />
+										Download PDF
+									</>
+								)}
+							</Button>
+
+							<div className="col-span-full">
+								<DeleteAllAlert
+									userEmail={userEmail}
+									setFavorites={setFavorites}
+									isFavoritesLoading={isFavoritesLoading}
+									setIsFavoritesLoading={setIsFavoritesLoading}
+								>
+									<Button
+										size="sm"
+										variant="outline"
+										className="h-10 w-full gap-2 rounded-xl border-destructive/25 text-sm font-medium text-destructive shadow-none transition-colors hover:bg-destructive/10 hover:text-destructive"
+										disabled={isFavoritesLoading}
 									>
-										<Link
-											target="_blank"
-											href={link}
-											className="flex items-center gap-3 p-2.5 transition-colors duration-200 hover:bg-zinc-100/70 hover:text-zinc-800 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-100"
-											style={{ textDecoration: 'none' }}
+										<Trash2 className="size-4" />
+										Delete All
+									</Button>
+								</DeleteAllAlert>
+							</div>
+						</div>
+
+						<div
+							onScroll={(e) => {
+								const el = e.currentTarget
+								const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 320
+								if (nearBottom && visibleCount < favoriteEntries.length) {
+									setVisibleCount((count) => count + 40)
+								}
+							}}
+							className="custom-scrollbar min-h-0 flex-1 overflow-y-auto rounded-2xl border border-border/50 bg-muted/20 p-2"
+						>
+							{isFavoritesLoading ? (
+								<FavoritesSkeleton />
+							) : (
+								<div className="space-y-1">
+									{visibleFavorites.map(([link, { name, url }], index) => (
+										<div
+											key={link}
+											className="stagger-in"
+											style={{ animationDelay: `${Math.min(index, 8) * 25}ms` }}
 										>
-											{url && (
-												<RecipeImage
-													url={url}
-													alt={name}
-													className="aspect-square size-[42px] shrink-0 rounded-full object-cover shadow-sm"
-												/>
-											)}
-											<div className="relative flex w-full select-none items-center justify-between gap-3">
-												<div>
-													<span className="line-clamp-2 overflow-auto rounded-md text-sm md:text-[1rem]">{name}</span>
-												</div>
+											<div className="group flex items-center gap-1 rounded-xl bg-card/60 pr-1 transition-all duration-200 hover:bg-card hover:shadow-sm">
+												<Link
+													target="_blank"
+													href={link}
+													className="flex min-w-0 flex-1 items-center gap-3 p-2"
+												>
+													<div className="relative size-12 shrink-0 overflow-hidden rounded-xl border border-border/50 bg-muted">
+														{url ? (
+															<RecipeImage
+																url={url}
+																alt={name}
+																className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+															/>
+														) : (
+															<div className="flex size-full items-center justify-center text-muted-foreground">
+																<Heart className="size-4" />
+															</div>
+														)}
+													</div>
+													<div className="min-w-0 flex-1">
+														<p className="line-clamp-2 text-sm font-medium leading-snug text-foreground transition-colors group-hover:text-primary">
+															{name}
+														</p>
+														<p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+															View recipe
+															<ExternalLink className="size-3" />
+														</p>
+													</div>
+												</Link>
 												<button
-													className="relative right-0 h-8 px-1 text-red-500 transition-all duration-200 hover:scale-110 hover:text-red-600 md:h-10"
+													type="button"
+													aria-label={`Remove ${name} from favorites`}
+													title="Remove favorite"
+													className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-all hover:bg-destructive/10 hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
 													onClick={(e) => {
 														e.preventDefault()
 														removeFromFavorites(link, userEmail)
 													}}
 												>
-													<Trash className="size-5 md:size-6" />
+													<Trash2 className="size-4" />
 												</button>
 											</div>
-										</Link>
-
-										{index < visibleFavorites.length - 1 && (
-											<Separator className="h-px bg-zinc-200 dark:bg-zinc-800" />
-										)}
-									</div>
-								))}
-							</div>
-						)}
+										</div>
+									))}
+								</div>
+							)}
+						</div>
+					</>
+				) : (
+					<div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-border/60 bg-muted/20 px-6 py-10 text-center">
+						<div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+							<Heart className="size-5" />
+						</div>
+						<p className="text-sm font-semibold text-foreground">No favorites yet</p>
+						<p className="mt-1 max-w-[260px] text-xs leading-relaxed text-muted-foreground">
+							Tap the star on any recipe card and it will be saved here on this device.
+						</p>
 					</div>
-				</div>
+				)}
 			</FavoritesSheet>
 		</div>
 	)

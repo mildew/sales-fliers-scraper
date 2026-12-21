@@ -72,7 +72,13 @@ const StorageIndicator = () => {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="sm" className="px-1" aria-label="Storage and settings">
+        <Button
+          variant="outline"
+          size="icon"
+          className="size-9 rounded-full border-border/60 bg-background/70 text-muted-foreground shadow-xs hover:bg-muted hover:text-foreground"
+          aria-label="Storage and settings"
+          title="Storage and settings"
+        >
           <Settings className="size-4" />
         </Button>
       </DialogTrigger>
