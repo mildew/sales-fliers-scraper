@@ -178,9 +178,12 @@ export default function PDFViewer({
   onError,
   onClose,
 }: PDFViewerProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const pageWrapperRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const quickAddInputRef = useRef<HTMLInputElement>(null);
+  const lastRenderedPageRef = useRef(0);
   const [quickAddText, setQuickAddText] = useState("");
   const [quickAdded, setQuickAdded] = useState(false);
   const [numPages, setNumPages] = useState<number>(0);
@@ -284,6 +287,7 @@ export default function PDFViewer({
   useEffect(() => {
     pageCacheRef.current.clear();
     pagePromiseRef.current.clear();
+    lastRenderedPageRef.current = 0;
 
     return () => {
       pageTaskRef.current.forEach((task) => {
@@ -359,6 +363,53 @@ export default function PDFViewer({
         canvas.width = rendered.width;
         canvas.height = rendered.height;
         context.drawImage(rendered, 0, 0);
+
+        const wrapper = pageWrapperRef.current;
+        const previousPage = lastRenderedPageRef.current;
+        lastRenderedPageRef.current = pageNumber;
+        if (
+          wrapper &&
+          !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+          const forward = previousPage === 0 || pageNumber > previousPage;
+          const x = forward ? 64 : -64;
+          const rotate = forward ? -10 : 10;
+          wrapper.animate(
+            [
+              {
+                opacity: 0,
+                transform: `perspective(1200px) translateX(${x}px) translateY(8px) scale(0.9) rotateY(${rotate}deg)`,
+                filter: "blur(6px)",
+              },
+              {
+                opacity: 1,
+                transform:
+                  "perspective(1200px) translateX(0) translateY(0) scale(1.02) rotateY(0deg)",
+                filter: "blur(0px)",
+                offset: 0.68,
+              },
+              {
+                opacity: 1,
+                transform:
+                  "perspective(1200px) translateX(0) translateY(0) scale(1) rotateY(0deg)",
+                filter: "blur(0px)",
+              },
+            ],
+            { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+          );
+          rootRef.current
+            ?.querySelectorAll<HTMLElement>("[data-page-counter]")
+            .forEach((el) => {
+              el.animate(
+                [
+                  { transform: "scale(1)" },
+                  { transform: "scale(1.14)", offset: 0.4 },
+                  { transform: "scale(1)" },
+                ],
+                { duration: 300, easing: "ease-out" },
+              );
+            });
+        }
 
         // Warm adjacent pages after the current one is visible so page turns
         // are a cheap blit instead of a fresh render.
@@ -655,11 +706,11 @@ export default function PDFViewer({
   };
 
   return (
-    <div className="flex flex-col w-full h-full relative">
+    <div ref={rootRef} className="flex flex-col w-full h-full relative">
       {/* Desktop controls overlay */}
       <div className="hidden sm:flex absolute top-0 left-0 right-0 p-4 items-center flex-wrap gap-2 z-10 pointer-events-none">
         {numPages > 1 && (
-          <div className="pointer-events-none flex h-12 items-center bg-secondary/50 rounded-full px-4 border border-border/50 backdrop-blur-sm shadow-sm text-sm font-medium font-mono tabular-nums text-foreground/80 select-none">
+          <div data-page-counter className="pointer-events-none flex h-12 items-center bg-secondary/50 rounded-full px-4 border border-border/50 backdrop-blur-sm shadow-sm text-sm font-medium font-mono tabular-nums text-foreground/80 select-none">
             {pageNumber} / {numPages}
           </div>
         )}
@@ -716,25 +767,27 @@ export default function PDFViewer({
             )}
           </>
         )}
-        <canvas
-          ref={canvasRef}
-          className="shadow-md rounded-lg select-none"
-          draggable={false}
-          style={{
-            transform: `translate(${position.x}px, ${position.y}px) scale(${viewScale})`,
-            touchAction: "none",
-            maxWidth: "100%",
-            maxHeight: "100%",
-            width: "auto",
-            height: "auto",
-          }}
-        />
+        <div ref={pageWrapperRef} className="flex h-full w-full items-center justify-center">
+          <canvas
+            ref={canvasRef}
+            className="shadow-md rounded-lg select-none"
+            draggable={false}
+            style={{
+              transform: `translate(${position.x}px, ${position.y}px) scale(${viewScale})`,
+              touchAction: "none",
+              maxWidth: "100%",
+              maxHeight: "100%",
+              width: "auto",
+              height: "auto",
+            }}
+          />
+        </div>
       </div>
 
       {/* Mobile controls: bottom bar so nothing covers the flyer */}
       <div className="sm:hidden flex items-center gap-2 px-3 py-2 border-t border-border/60 bg-background/80 backdrop-blur-md z-10">
         {numPages > 1 && (
-          <div className="flex h-12 shrink-0 items-center bg-secondary/50 rounded-full px-4 border border-border/50 text-sm font-medium font-mono tabular-nums text-foreground/80 select-none">
+          <div data-page-counter className="flex h-12 shrink-0 items-center bg-secondary/50 rounded-full px-4 border border-border/50 text-sm font-medium font-mono tabular-nums text-foreground/80 select-none">
             {pageNumber} / {numPages}
           </div>
         )}
