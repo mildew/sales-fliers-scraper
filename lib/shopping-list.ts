@@ -285,7 +285,7 @@ export function saveShoppingItems(store: ShoppingStore, items: ShoppingItem[]) {
 export function parseItemInput(input: string): { text: string; qty?: string } {
   const trimmed = input.trim();
   const match = trimmed.match(
-    /^(\d+(?:[.,\/]\d+)?(?:\s+\d+\/\d+)?)\s*(lbs?|oz|fl oz|gal|qt|pt|kg|g|ml|l|ct|pk|pack|bunch|bag|can|jar|box|bottle|cups?|tbsp|tsp|cloves?|slices?|heads?|stalks?|loaves?|dozen)?\s+(.+)$/i,
+    /^(\d+(?:[.,\/]\d+)?(?:\s+\d+\/\d+)?)\s*(pounds?|ounces?|kilograms?|grams?|liters?|milliliters?|tablespoons?|teaspoons?|cups?|lbs?|oz|fl oz|gal|qt|pt|kg|g|ml|l|ct|pk|pack|bunch|bag|can|jar|box|bottle|cloves?|slices?|heads?|stalks?|loaves?|dozen)?\s+(.+)$/i,
   );
   if (!match) return { text: trimmed };
   const rest = match[3].trim();
