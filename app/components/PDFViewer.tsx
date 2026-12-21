@@ -13,6 +13,7 @@ import {
   Check,
 } from "lucide-react";
 import { addShoppingItem, type ShoppingStore } from "@/lib/shopping-list";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 
 interface PDFViewerProps {
   file: string;
@@ -182,7 +183,8 @@ export default function PDFViewer({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const quickAddInputRef = useRef<HTMLInputElement>(null);
-  const lastRenderedPageRef = useRef(0);
+  const reducedMotion = useReducedMotion();
+  const [pageDirection, setPageDirection] = useState<"next" | "prev">("next");
   const [quickAddText, setQuickAddText] = useState("");
   const [quickAdded, setQuickAdded] = useState(false);
   const [numPages, setNumPages] = useState<number>(0);
@@ -286,7 +288,6 @@ export default function PDFViewer({
   useEffect(() => {
     pageCacheRef.current.clear();
     pagePromiseRef.current.clear();
-    lastRenderedPageRef.current = 0;
 
     return () => {
       pageTaskRef.current.forEach((task) => {
@@ -363,45 +364,6 @@ export default function PDFViewer({
         canvas.height = rendered.height;
         context.drawImage(rendered, 0, 0);
 
-        const previousPage = lastRenderedPageRef.current;
-        lastRenderedPageRef.current = pageNumber;
-        const reduceMotion = window.matchMedia(
-          "(prefers-reduced-motion: reduce)",
-        ).matches;
-        const forward = previousPage === 0 || pageNumber > previousPage;
-        rootRef.current
-          ?.querySelectorAll<HTMLElement>("[data-page-counter]")
-          .forEach((el) => {
-            if (!el.animate) return;
-            el.getAnimations().forEach((animation) => animation.cancel());
-            if (reduceMotion) {
-              el.animate([{ opacity: 0.45 }, { opacity: 1 }], {
-                duration: 180,
-                easing: "ease-out",
-              });
-              return;
-            }
-            const shift = forward ? 12 : -12;
-            el.animate(
-              [
-                {
-                  opacity: 0,
-                  transform: `translateX(${shift}px) scale(0.9)`,
-                },
-                {
-                  opacity: 1,
-                  transform: "translateX(0) scale(1.12)",
-                  offset: 0.55,
-                },
-                {
-                  opacity: 1,
-                  transform: "translateX(0) scale(1)",
-                },
-              ],
-              { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-            );
-          });
-
         // Warm adjacent pages after the current one is visible so page turns
         // are a cheap blit instead of a fresh render.
         prefetchTimer = setTimeout(() => {
@@ -470,6 +432,7 @@ export default function PDFViewer({
   }, [pageNumber, numPages]);
 
   const changePage = (offset: number) => {
+    setPageDirection(offset >= 0 ? "next" : "prev");
     setPageNumber((prevPageNumber) => {
       const newPageNumber = prevPageNumber + offset;
       return Math.min(Math.max(1, newPageNumber), numPages);
@@ -696,13 +659,24 @@ export default function PDFViewer({
     }
   };
 
+  const pageCounterClass = (reducedMotion
+    ? ""
+    : pageDirection === "next"
+      ? " page-counter-next"
+      : " page-counter-prev");
+
   return (
     <div ref={rootRef} className="flex flex-col w-full h-full relative">
       {/* Desktop controls overlay */}
       <div className="hidden sm:flex absolute top-0 left-0 right-0 p-4 items-center flex-wrap gap-2 z-10 pointer-events-none">
         {numPages > 1 && (
           <div data-page-counter className="pointer-events-none flex h-12 items-center bg-secondary/50 rounded-full px-4 border border-border/50 backdrop-blur-sm shadow-sm text-sm font-medium font-mono tabular-nums text-foreground/80 select-none">
-            {pageNumber} / {numPages}
+            <span
+              key={`${pageNumber}-${numPages}`}
+              className={`inline-block${pageCounterClass}`}
+            >
+              {pageNumber} / {numPages}
+            </span>
           </div>
         )}
 
@@ -777,7 +751,12 @@ export default function PDFViewer({
       <div className="sm:hidden flex items-center gap-2 px-3 py-2 border-t border-border/60 bg-background/80 backdrop-blur-md z-10">
         {numPages > 1 && (
           <div data-page-counter className="flex h-12 shrink-0 items-center bg-secondary/50 rounded-full px-4 border border-border/50 text-sm font-medium font-mono tabular-nums text-foreground/80 select-none">
-            {pageNumber} / {numPages}
+            <span
+              key={`${pageNumber}-${numPages}`}
+              className={`inline-block${pageCounterClass}`}
+            >
+              {pageNumber} / {numPages}
+            </span>
           </div>
         )}
         <div className="ml-auto flex shrink-0 items-center bg-secondary/50 rounded-full p-1 border border-border/50">
