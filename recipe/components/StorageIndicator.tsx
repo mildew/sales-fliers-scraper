@@ -75,7 +75,7 @@ const StorageIndicator = () => {
         <Button
           variant="outline"
           size="icon"
-          className="size-9 rounded-full border-border/60 bg-background/70 text-muted-foreground shadow-xs hover:bg-muted hover:text-foreground"
+          className="size-10 rounded-full border-border/60 bg-background/70 text-muted-foreground shadow-xs hover:bg-muted hover:text-foreground"
           aria-label="Storage and settings"
           title="Storage and settings"
         >

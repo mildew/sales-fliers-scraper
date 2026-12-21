@@ -1,12 +1,12 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import { useEffect, useState } from 'react'
 import { MAX_FAVORITES } from '@/recipe/utils/consts'
-import { Heart, Loader2 } from 'lucide-react'
+import { Heart, Loader2, X } from 'lucide-react'
 import { toast } from '@/recipe/lib/toast'
 
 import { loadFavorites } from '@/recipe/utils/favorites'
 import { Button } from './ui/button'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet'
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet'
 import StorageIndicator from './StorageIndicator'
 
 const revalidate = 30000
@@ -84,9 +84,10 @@ const FavoritesSheet = ({
 				</SheetTrigger>
 				<SheetContent
 					side="right"
+					showCloseButton={false}
 					className="flex w-[94vw] flex-col gap-0 overflow-hidden border-l border-border/60 bg-background/95 p-0 backdrop-blur-xl sm:max-w-md sm:rounded-l-2xl"
 				>
-					<SheetHeader className="space-y-0 border-b border-border/60 bg-gradient-to-b from-muted/60 to-background px-5 pb-4 pr-16 pt-5 text-left">
+					<SheetHeader className="space-y-0 border-b border-border/60 bg-gradient-to-b from-muted/60 to-background px-5 pb-4 pt-5 text-left">
 						<div className="flex items-center gap-3">
 							<div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
 								<Heart className="size-5" fill="currentColor" />
@@ -102,7 +103,20 @@ const FavoritesSheet = ({
 									Saved recipes on this device
 								</SheetDescription>
 							</div>
-							<StorageIndicator />
+							<div className="flex shrink-0 items-center gap-2">
+								<StorageIndicator />
+								<SheetClose asChild>
+									<Button
+										variant="outline"
+										size="icon"
+										className="size-10 rounded-full border-border/60 bg-background/70 text-muted-foreground shadow-xs hover:bg-muted hover:text-foreground"
+										aria-label="Close favorites"
+										title="Close"
+									>
+										<X className="size-4" />
+									</Button>
+								</SheetClose>
+							</div>
 						</div>
 					</SheetHeader>
 					<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-5 pb-5 pt-4">
