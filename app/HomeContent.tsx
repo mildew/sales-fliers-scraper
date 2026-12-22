@@ -11,25 +11,30 @@ import ShoppingList from "@/app/components/ShoppingList";
 import RecipeFren from "@/recipe/RecipeFren";
 import { idbGet, idbSet } from "@/lib/idb";
 import { CHECK_INTERVAL_MS, needsUpdateCheck } from "@/lib/flyer-schedule";
+import { hasLegacyMediaUris, materializeFlyerMedia } from "@/lib/flyer-media";
 
 interface ScrapeResult {
   success: boolean;
   message: string;
   timestamp: string;
   screenshot?: string;
+  screenshotBlob?: Blob;
   error?: string;
   pdfData?: string;
+  pdfBlob?: Blob;
   pdfUrl?: string;
   pdfFileName?: string;
   pdfDate?: string;
   mainFlyerLink?: string;
   // Shop N Kart specific fields
   flyerData?: string;
+  flyerBlob?: Blob;
   flyerFileName?: string;
   flyerUrl?: string;
   dateRange?: string;
   // Ion flyer fields (from consolidated API)
   ionFlyerData?: string;
+  ionFlyerBlob?: Blob;
   ionFileName?: string;
   ionUrl?: string;
   ionDateRange?: string;
@@ -264,11 +269,20 @@ export default function HomeContent() {
         return null;
       }
 
+      let cachedData = cachedItem.data;
+      if (hasLegacyMediaUris(cachedData)) {
+        // Migrate base64 caches to compact binary Blobs once.
+        cachedData = await materializeFlyerMedia(cachedData);
+        void idbSet(getCacheKey(store), {
+          savedAt: cachedItem.savedAt,
+          data: cachedData,
+        });
+      }
       flyerCache.set(store, {
         savedAt: cachedItem.savedAt,
-        data: cachedItem.data,
+        data: cachedData,
       });
-      return cachedItem.data;
+      return cachedData;
     } catch {
       return null;
     }
@@ -414,7 +428,8 @@ export default function HomeContent() {
     base: ScrapeResult | null,
   ) => {
     try {
-      const fresh = await fetchStoreData(store);
+      const raw = await fetchStoreData(store);
+      const fresh = raw.success ? await materializeFlyerMedia(raw) : raw;
       if (fresh.success) {
         paintResult(store, fresh);
         await setCachedResult(store, fresh);
@@ -642,12 +657,13 @@ export default function HomeContent() {
                         <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
                           {foodCoopResult.error}
                         </div>
-                      ) : foodCoopResult?.pdfData ? (
+                      ) : foodCoopResult?.pdfData || foodCoopResult?.pdfBlob ? (
                         <div className="grid grid-cols-1 gap-4">
                           <FlyerCard
                             title="Ashland Food Coop Flyer"
                             description="Main weekly sales flyer from Ashland Food Coop"
                             pdfData={foodCoopResult.pdfData}
+                            pdfBlob={foodCoopResult.pdfBlob}
                             pdfFileName={foodCoopResult.pdfFileName}
                             dateRange={foodCoopResult.dateRange}
                             url={foodCoopResult.mainFlyerLink}
@@ -685,13 +701,16 @@ export default function HomeContent() {
                           {shopNKartResult.error}
                         </div>
                       ) : shopNKartResult?.flyerData ||
-                        shopNKartResult?.ionFlyerData ? (
+                        shopNKartResult?.flyerBlob ||
+                        shopNKartResult?.ionFlyerData ||
+                        shopNKartResult?.ionFlyerBlob ? (
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                          {shopNKartResult.flyerData && (
+                          {(shopNKartResult.flyerData || shopNKartResult.flyerBlob) && (
                             <ImageFlyerCard
                               title="Shop N Kart Flyer"
                               description="Shop N Kart weekly deals and special offers"
                               imageData={shopNKartResult.flyerData}
+                              imageBlob={shopNKartResult.flyerBlob}
                               imageFileName={shopNKartResult.flyerFileName}
                               url={shopNKartResult.flyerUrl}
                               dateRange={shopNKartResult.dateRange}
@@ -703,11 +722,12 @@ export default function HomeContent() {
                               }
                             />
                           )}
-                          {shopNKartResult.ionFlyerData && (
+                          {(shopNKartResult.ionFlyerData || shopNKartResult.ionFlyerBlob) && (
                             <ImageFlyerCard
                               title="Ion Flyer"
                               description="Ion deals and special offers"
                               imageData={shopNKartResult.ionFlyerData}
+                              imageBlob={shopNKartResult.ionFlyerBlob}
                               imageFileName={shopNKartResult.ionFileName}
                               url={shopNKartResult.ionUrl}
                               dateRange={shopNKartResult.ionDateRange}
@@ -742,12 +762,14 @@ export default function HomeContent() {
                         <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
                           {marketOfChoiceResult.error}
                         </div>
-                      ) : marketOfChoiceResult?.pdfData ? (
+                      ) : marketOfChoiceResult?.pdfData ||
+                        marketOfChoiceResult?.pdfBlob ? (
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                           <FlyerCard
                             title="Market of Choice"
                             description="Weekly deals and specials"
                             pdfData={marketOfChoiceResult.pdfData}
+                            pdfBlob={marketOfChoiceResult.pdfBlob}
                             pdfFileName={marketOfChoiceResult.pdfFileName}
                             dateRange={
                               marketOfChoiceResult.dateRange || "Current Week"

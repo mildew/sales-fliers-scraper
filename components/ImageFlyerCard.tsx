@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Dialog,
@@ -16,6 +16,7 @@ interface ImageFlyerCardProps {
   title: string;
   description: string;
   imageData?: string;
+  imageBlob?: Blob;
   imageFileName?: string;
   url?: string;
   dateRange?: string;
@@ -28,6 +29,7 @@ export default function ImageFlyerCard({
   title,
   description,
   imageData,
+  imageBlob,
   imageFileName,
   url,
   dateRange,
@@ -41,6 +43,17 @@ export default function ImageFlyerCard({
   const [copied, setCopied] = useState(false);
   const [quickAddText, setQuickAddText] = useState("");
   const [quickAdded, setQuickAdded] = useState(false);
+  const blobUrl = useMemo(() => {
+    if (!imageBlob || !isOpen) return null;
+    if (typeof URL === "undefined" || !URL.createObjectURL) return null;
+    return URL.createObjectURL(imageBlob);
+  }, [imageBlob, isOpen]);
+  useEffect(() => {
+    return () => {
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    };
+  }, [blobUrl]);
+  const imageSrc = imageData ?? blobUrl;
   const quickAddInputRef = useRef<HTMLInputElement>(null);
   const shoppingStore: ShoppingStore | undefined =
     storeSlug === "coop"
@@ -452,9 +465,9 @@ export default function ImageFlyerCard({
               </div>
             </div>
 
-            {imageData ? (
+            {imageSrc ? (
               <img
-                src={imageData}
+                src={imageSrc}
                 alt={title}
                 className="object-contain select-none block"
                 draggable={false}

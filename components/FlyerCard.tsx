@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Dialog,
@@ -17,6 +17,7 @@ interface FlyerCardProps {
   title: string;
   description: string;
   pdfData?: string;
+  pdfBlob?: Blob;
   pdfUrl?: string;
   pdfFileName?: string;
   url?: string;
@@ -33,6 +34,7 @@ export default function FlyerCard({
   title,
   description,
   pdfData,
+  pdfBlob,
   pdfUrl,
   pdfFileName,
   url,
@@ -61,7 +63,17 @@ export default function FlyerCard({
     }
   });
   const [copied, setCopied] = useState(false);
-  const pdfSource = pdfData ?? pdfUrl;
+  const blobUrl = useMemo(() => {
+    if (!pdfBlob || !isOpen) return null;
+    if (typeof URL === "undefined" || !URL.createObjectURL) return null;
+    return URL.createObjectURL(pdfBlob);
+  }, [pdfBlob, isOpen]);
+  useEffect(() => {
+    return () => {
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    };
+  }, [blobUrl]);
+  const pdfSource = pdfData ?? blobUrl ?? pdfUrl;
   const shoppingStore: ShoppingStore | undefined =
     storeSlug === "coop"
       ? "food-coop"
