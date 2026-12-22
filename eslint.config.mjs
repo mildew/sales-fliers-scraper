@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // Recipe Fren was extracted without a lint config; its files are kept as-is.
     "recipe/**",
     "tailwind.config.js",
+    // Vendored pdf.js worker (copied from pdfjs-dist, not our source).
+    "public/pdf.worker.mjs",
   ]),
 ]);
 

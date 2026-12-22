@@ -154,8 +154,8 @@ export default function ImageFlyerCard({
   }, [scale, position]);
 
   // Reset zoom and position when dialog closes
-  useEffect(() => {
-    if (!isOpen) {
+  const handleOpenChange = (open: boolean) => {
+    if (!open) {
       scaleRef.current = 1;
       positionRef.current = { x: 0, y: 0 };
       pointersRef.current.clear();
@@ -164,7 +164,8 @@ export default function ImageFlyerCard({
       setScale(1);
       setPosition({ x: 0, y: 0 });
     }
-  }, [isOpen]);
+    setIsOpen(open);
+  };
 
   const handleReset = useCallback(() => {
     scaleRef.current = 1;
@@ -385,7 +386,7 @@ export default function ImageFlyerCard({
         </div>
       </div>
 
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <Dialog open={isOpen} onOpenChange={handleOpenChange}>
         <DialogContent
           showCloseButton={false}
           className="inset-0 top-0 left-0 translate-x-0 translate-y-0 w-screen h-[100dvh] max-w-none sm:max-w-none gap-0! m-0 overflow-hidden p-0! flex flex-col bg-background/95 backdrop-blur-sm border-none shadow-none rounded-none"

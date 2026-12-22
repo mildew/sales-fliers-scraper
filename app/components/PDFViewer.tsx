@@ -233,11 +233,14 @@ export default function PDFViewer({
   // Latest callbacks without re-running the load/render effects on parent renders.
   const initialPageRef = useRef(initialPage);
   const onDocumentLoadSuccessRef = useRef(onDocumentLoadSuccess);
-  onDocumentLoadSuccessRef.current = onDocumentLoadSuccess;
   const onPageChangeRef = useRef(onPageChange);
-  onPageChangeRef.current = onPageChange;
   const onErrorRef = useRef(onError);
-  onErrorRef.current = onError;
+
+  useEffect(() => {
+    onDocumentLoadSuccessRef.current = onDocumentLoadSuccess;
+    onPageChangeRef.current = onPageChange;
+    onErrorRef.current = onError;
+  }, [onDocumentLoadSuccess, onPageChange, onError]);
 
   useEffect(() => {
     let cancelled = false;
@@ -421,22 +424,17 @@ export default function PDFViewer({
     };
   }, [pdfDoc, pageNumber, renderScale]);
 
-  // Reset position when page changes
-  useEffect(() => {
-    positionRef.current = { x: 0, y: 0 };
-    setPosition({ x: 0, y: 0 });
-  }, [pageNumber]);
-
   useEffect(() => {
     if (numPages > 0) onPageChangeRef.current?.(pageNumber);
   }, [pageNumber, numPages]);
 
   const changePage = (offset: number) => {
+    const nextPageNumber = Math.min(Math.max(1, pageNumber + offset), numPages);
+    if (nextPageNumber === pageNumber) return;
+    positionRef.current = { x: 0, y: 0 };
+    setPosition({ x: 0, y: 0 });
     setPageDirection(offset >= 0 ? "next" : "prev");
-    setPageNumber((prevPageNumber) => {
-      const newPageNumber = prevPageNumber + offset;
-      return Math.min(Math.max(1, newPageNumber), numPages);
-    });
+    setPageNumber(nextPageNumber);
   };
 
   const previousPage = () => changePage(-1);
