@@ -1,6 +1,6 @@
 # AGENTS — sales-fliers-scraper
 
-Vercel hosts this app at `https://sales-fliers.vercel.app` from
+Vercel hosts this app at `https://shopfren.vercel.app` from
 `git@github.com:mildew/sales-fliers-scraper.git` — **`master` auto-deploys to
 production**. There is no local service and no dashboard card.
 
@@ -9,7 +9,7 @@ production**. There is no local service and no dashboard card.
 1. Run the checks: `npm test`, `npm run typecheck`, `npm run build`.
 2. Commit the change.
 3. Push `HEAD` to `master`.
-4. Confirm the new Vercel deployment is `● Ready` (`vercel ls sales-fliers`).
+4. Confirm the new Vercel deployment is `● Ready` (`vercel ls shopfren`).
 
 b's `gh` account (`mocha444`) cannot write to `mildew/sales-fliers-scraper`.
 The repo's push credential on this host is dev's SSH deploy key; from b push
