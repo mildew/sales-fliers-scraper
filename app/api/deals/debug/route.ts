@@ -83,16 +83,32 @@ export async function GET() {
             error: error instanceof Error ? error.message : String(error),
           });
         }
+        const { createRequire } = await import("node:module");
+        let resolved = "err";
+        try {
+          resolved = createRequire(import.meta.url).resolve(
+            "@tesseract.js-data/eng/package.json",
+          );
+        } catch (error) {
+          resolved = String(error);
+        }
         const langPath = path.join(
-          process.cwd(),
-          "node_modules",
-          "@tesseract.js-data",
-          "eng",
+          resolved.replace(/package\.json$/, ""),
           "4.0.0_best_int",
         );
+        steps.push({ name: "cwd", result: process.cwd() });
+        steps.push({ name: "resolved", result: resolved });
         steps.push({
           name: "langPathExists",
           result: fs.existsSync(path.join(langPath, "eng.traineddata.gz")),
+        });
+        steps.push({
+          name: "cwdFiles",
+          result: fs.readdirSync(process.cwd()).slice(0, 20),
+        });
+        steps.push({
+          name: "domMatrix",
+          result: typeof globalThis.DOMMatrix,
         });
         const probe = await fetch(
           "https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz",

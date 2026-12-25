@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createRequire } from "node:module";
 import { getDownloadsDir } from "@/lib/cache";
 import {
   probeAlbertsons,
@@ -182,17 +183,29 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 // The English LSTM model is bundled (@tesseract.js-data/eng) because fetching
 // it from jsDelivr hung the function on Vercel.
 function localTessdataPath(): string | null {
-  const dir = path.join(
-    process.cwd(),
-    "node_modules",
-    "@tesseract.js-data",
-    "eng",
-    "4.0.0_best_int",
-  );
+  const candidates: string[] = [];
   try {
-    if (fs.existsSync(path.join(dir, "eng.traineddata.gz"))) return dir;
+    const req = createRequire(import.meta.url);
+    const pkg = req.resolve("@tesseract.js-data/eng/package.json");
+    candidates.push(path.join(path.dirname(pkg), "4.0.0_best_int"));
   } catch {
-    // fall through
+    // fall through to cwd-based paths
+  }
+  candidates.push(
+    path.join(
+      process.cwd(),
+      "node_modules",
+      "@tesseract.js-data",
+      "eng",
+      "4.0.0_best_int",
+    ),
+  );
+  for (const dir of candidates) {
+    try {
+      if (fs.existsSync(path.join(dir, "eng.traineddata.gz"))) return dir;
+    } catch {
+      // try next candidate
+    }
   }
   return null;
 }

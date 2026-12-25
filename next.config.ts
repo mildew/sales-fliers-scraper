@@ -3,7 +3,12 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Recipe search caches one Edamam page for 30 days via `'use cache'`.
   cacheComponents: true,
-  serverExternalPackages: ["pdfjs-dist", "tesseract.js", "sharp"],
+  serverExternalPackages: [
+    "pdfjs-dist",
+    "tesseract.js",
+    "sharp",
+    "@tesseract.js-data/eng",
+  ],
   // Native workers/wasm used by the deal-search route are not statically
   // imported, so make sure Vercel bundles them into that function.
   outputFileTracingIncludes: {
@@ -14,6 +19,7 @@ const nextConfig: NextConfig = {
       "./node_modules/pdfjs-dist/**/*",
       "./node_modules/sharp/**/*",
       "./node_modules/@img/**/*",
+      "./node_modules/@napi-rs/**/*",
     ],
   },
   images: {
