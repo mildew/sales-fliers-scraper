@@ -83,8 +83,28 @@ export async function GET() {
             error: error instanceof Error ? error.message : String(error),
           });
         }
+        const langPath = path.join(
+          process.cwd(),
+          "node_modules",
+          "@tesseract.js-data",
+          "eng",
+          "4.0.0_best_int",
+        );
+        steps.push({
+          name: "langPathExists",
+          result: fs.existsSync(path.join(langPath, "eng.traineddata.gz")),
+        });
+        const probe = await fetch(
+          "https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz",
+          { signal: AbortSignal.timeout(8000) },
+        ).then(
+          (r) => r.status,
+          (e) => String(e),
+        );
+        steps.push({ name: "jsdelivrProbe", result: probe });
         worker = await createWorker("eng", 1, {
           cachePath,
+          langPath,
           logger: (m) => console.log("ocr-log", m.status, m.progress),
         });
         return "ready";

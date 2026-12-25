@@ -159,6 +159,44 @@ function parseOcrTsv(tsv: string): OcrWord[] {
   return words;
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`${label} timed out after ${ms}ms`)),
+      ms,
+    );
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+// tesseract.js swallows load failures and never settles, so bound every run.
+// The English LSTM model is bundled (@tesseract.js-data/eng) because fetching
+// it from jsDelivr hung the function on Vercel.
+function localTessdataPath(): string | null {
+  const dir = path.join(
+    process.cwd(),
+    "node_modules",
+    "@tesseract.js-data",
+    "eng",
+    "4.0.0_best_int",
+  );
+  try {
+    if (fs.existsSync(path.join(dir, "eng.traineddata.gz"))) return dir;
+  } catch {
+    // fall through
+  }
+  return null;
+}
+
 async function ocrImage(imageUrl: string): Promise<OcrWord[]> {
   const res = await fetch(imageUrl, {
     signal: AbortSignal.timeout(25_000),
@@ -176,15 +214,25 @@ async function ocrImage(imageUrl: string): Promise<OcrWord[]> {
   } catch {
     // Ignore; tesseract.js falls back to its own cache handling.
   }
-  const worker = await createWorker("eng", 1, {
-    cachePath,
-    logger: () => {},
-  });
+  const langPath = localTessdataPath();
+  const worker = await withTimeout(
+    createWorker("eng", 1, {
+      cachePath,
+      langPath: langPath ?? undefined,
+      logger: () => {},
+    }),
+    120_000,
+    `OCR worker (${imageUrl})`,
+  );
   try {
-    const { data } = await worker.recognize(processed, {}, { tsv: true });
+    const { data } = await withTimeout(
+      worker.recognize(processed, {}, { tsv: true }),
+      120_000,
+      `OCR recognize (${imageUrl})`,
+    );
     return parseOcrTsv(data.tsv ?? "");
   } finally {
-    await worker.terminate();
+    void worker.terminate();
   }
 }
 

@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
     "/api/deals/search": [
       "./node_modules/tesseract.js/**/*",
       "./node_modules/tesseract.js-core/**/*",
+      "./node_modules/@tesseract.js-data/**/*",
       "./node_modules/pdfjs-dist/**/*",
       "./node_modules/sharp/**/*",
       "./node_modules/@img/**/*",
