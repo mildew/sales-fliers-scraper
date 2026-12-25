@@ -24,8 +24,8 @@ import {
 } from "@/lib/deal-search";
 import { clientKey, rateLimit } from "@/recipe/lib/rateLimit";
 
-// First search per warm instance OCRs the two Shop N Kart images (~30s).
-export const maxDuration = 60;
+// Cold searches OCR the two Shop N Kart images; warm/cached searches are fast.
+export const maxDuration = 300;
 
 const DEAL_CACHE_DIR = path.join(getDownloadsDir(), "deal-index");
 const FLYER_CACHE_TTL_MS = 4 * 60 * 60 * 1000;
