@@ -8,7 +8,6 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2 } from "lucide-react";
 import ShoppingList from "@/app/components/ShoppingList";
-import DealSearch from "@/app/components/DealSearch";
 import RecipeFren from "@/recipe/RecipeFren";
 import { idbGet, idbSet } from "@/lib/idb";
 import { CHECK_INTERVAL_MS, needsUpdateCheck } from "@/lib/flyer-schedule";
@@ -612,7 +611,6 @@ export default function HomeContent() {
           </TabsList>
 
           <TabsContent value="deals" className="mt-0">
-            <DealSearch />
             <section>
               <div className="rounded-2xl border border-border/60 bg-card overflow-hidden">
                 <Tabs
