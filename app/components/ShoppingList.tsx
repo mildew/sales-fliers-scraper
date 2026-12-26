@@ -12,6 +12,7 @@ import {
   EyeOff,
   GripVertical,
   ListChecks,
+  MoreHorizontal,
   Plus,
   Share2,
   ShoppingCart,
@@ -94,8 +95,16 @@ function storeLabel(view: StoreView): string {
 function toolbarButtonClass(active = false) {
   return `inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-40 ${
     active
-      ? "border-primary bg-primary/10 text-primary"
-      : "border-border/60 bg-muted/30 text-foreground hover:bg-muted/70"
+      ? "border-primary/40 bg-primary/10 text-primary"
+      : "border-transparent bg-muted/40 text-foreground hover:bg-muted/70"
+  }`;
+}
+
+function iconToolbarButtonClass(active = false) {
+  return `inline-flex size-10 items-center justify-center rounded-lg border transition-all disabled:pointer-events-none disabled:opacity-40 ${
+    active
+      ? "border-primary/40 bg-primary/10 text-primary"
+      : "border-transparent bg-muted/40 text-foreground hover:bg-muted/70"
   }`;
 }
 
@@ -173,6 +182,7 @@ export default function ShoppingList() {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState("");
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [editDraft, setEditDraft] = useState<EditDraft | null>(null);
   const [copied, setCopied] = useState(false);
   const [canShare] = useState(
@@ -182,6 +192,7 @@ export default function ShoppingList() {
   const draggingRef = useRef<{ store: ShoppingStore; id: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
 
   const refreshHistory = useCallback(() => {
     setHistory(getShoppingHistory());
@@ -242,7 +253,7 @@ export default function ShoppingList() {
     };
   }, [tripMode]);
 
-  // Close the view dropdown on outside click.
+  // Close the dropdowns on outside click.
   useEffect(() => {
     function handleClick(e: MouseEvent) {
       if (
@@ -250,6 +261,9 @@ export default function ShoppingList() {
         !dropdownRef.current.contains(e.target as Node)
       ) {
         setDropdownOpen(false);
+      }
+      if (actionsRef.current && !actionsRef.current.contains(e.target as Node)) {
+        setActionsOpen(false);
       }
     }
     document.addEventListener("mousedown", handleClick);
@@ -518,6 +532,14 @@ export default function ShoppingList() {
     });
   };
 
+  const toggleDoneGroup = (key: string) => {
+    setCollapsed((prev) => {
+      const next = { ...prev, [key]: !(prev[key] ?? true) };
+      writePref(SHOPPING_PREFS_KEYS.collapsed, JSON.stringify(next));
+      return next;
+    });
+  };
+
   const sortedRows = (rows: RowEntry[]): RowEntry[] => {
     const filtered = effectiveHideDone
       ? rows.filter((entry) => !entry.item.done)
@@ -640,6 +662,221 @@ export default function ShoppingList() {
   const activeViewLabel = storeLabel(view);
   const hideDoneToggleDisabled = tripMode;
 
+  const renderRow = ({ item, store }: RowEntry) => {
+    const isEditing =
+      editDraft?.id === item.id && editDraft.sourceStore === store;
+    if (isEditing && editDraft) {
+      return (
+        <li
+          key={`${store}:${item.id}`}
+          className="rounded-xl border border-primary/30 bg-muted/30 p-3"
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveEdit();
+            }}
+            className="space-y-2"
+          >
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="text"
+                aria-label="Quantity"
+                placeholder="Qty"
+                value={editDraft.qty}
+                onChange={(e) =>
+                  setEditDraft({ ...editDraft, qty: e.target.value })
+                }
+                className="h-10 w-24 rounded-lg border border-border/60 bg-background px-3 text-sm focus:border-ring/50 focus:outline-none focus:ring-2 focus:ring-ring/30"
+              />
+              <input
+                type="text"
+                aria-label="Item name"
+                value={editDraft.text}
+                onChange={(e) =>
+                  setEditDraft({ ...editDraft, text: e.target.value })
+                }
+                className="h-10 min-w-40 flex-1 rounded-lg border border-border/60 bg-background px-3 text-sm focus:border-ring/50 focus:outline-none focus:ring-2 focus:ring-ring/30"
+              />
+            </div>
+            <input
+              type="text"
+              aria-label="Note"
+              placeholder="Note (optional)"
+              value={editDraft.note}
+              onChange={(e) =>
+                setEditDraft({ ...editDraft, note: e.target.value })
+              }
+              className="h-10 w-full rounded-lg border border-border/60 bg-background px-3 text-sm focus:border-ring/50 focus:outline-none focus:ring-2 focus:ring-ring/30"
+            />
+            <div className="flex flex-wrap gap-2">
+              <select
+                aria-label="Category"
+                value={editDraft.category}
+                onChange={(e) =>
+                  setEditDraft({
+                    ...editDraft,
+                    category: e.target.value as ShoppingCategory,
+                  })
+                }
+                className="h-10 rounded-lg border border-border/60 bg-background px-2 text-sm focus:border-ring/50 focus:outline-none focus:ring-2 focus:ring-ring/30"
+              >
+                {SHOPPING_CATEGORIES.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Store"
+                value={editDraft.store}
+                onChange={(e) =>
+                  setEditDraft({
+                    ...editDraft,
+                    store: e.target.value as ShoppingStore,
+                  })
+                }
+                className="h-10 rounded-lg border border-border/60 bg-background px-2 text-sm focus:border-ring/50 focus:outline-none focus:ring-2 focus:ring-ring/30"
+              >
+                {SHOPPING_STORES.map((storeOption) => (
+                  <option key={storeOption.key} value={storeOption.key}>
+                    {storeOption.label}
+                  </option>
+                ))}
+              </select>
+              {sortMode === "manual" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => moveItem(editDraft.sourceStore, item.id, -1)}
+                    title="Move up"
+                    aria-label="Move item up"
+                    className="flex size-10 items-center justify-center rounded-lg border border-border/60 hover:bg-muted/60"
+                  >
+                    <ArrowUp className="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveItem(editDraft.sourceStore, item.id, 1)}
+                    title="Move down"
+                    aria-label="Move item down"
+                    className="flex size-10 items-center justify-center rounded-lg border border-border/60 hover:bg-muted/60"
+                  >
+                    <ArrowDown className="size-4" />
+                  </button>
+                </>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="submit"
+                disabled={!editDraft.text.trim()}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-40"
+              >
+                <Check className="size-4" />
+                Save
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditDraft(null)}
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border/60 px-4 text-sm font-medium transition-colors hover:bg-muted/60"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </li>
+      );
+    }
+    return (
+      <li
+        key={`${store}:${item.id}`}
+        onDragOver={(e) => handleDragOver(e, store, item.id)}
+        onDrop={(e) => handleDrop(e, store, item.id)}
+        className={`group flex min-h-12 items-center gap-1.5 rounded-lg px-1.5 py-1 transition-colors ${
+          item.done ? "bg-muted/30" : "hover:bg-muted/40"
+        } ${draggingId === item.id ? "opacity-40" : ""}`}
+      >
+        {sortMode === "manual" && (
+          <span
+            draggable
+            onDragStart={(e) => handleDragStart(e, store, item.id)}
+            onDragEnd={clearDrag}
+            title="Drag to reorder"
+            aria-label={`Drag ${formatShoppingItem(item)} to reorder`}
+            className="flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground/60 transition-opacity hover:bg-muted/60 hover:text-foreground active:cursor-grabbing md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+          >
+            <GripVertical className="size-4" />
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={() => toggleItem(store, item.id)}
+          aria-label={
+            item.done
+              ? `Mark ${formatShoppingItem(item)} as not done`
+              : `Mark ${formatShoppingItem(item)} as done`
+          }
+          aria-pressed={item.done}
+          className={`flex size-9 shrink-0 items-center justify-center rounded-lg border-2 transition-all ${
+            item.done
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border hover:border-primary/50"
+          }`}
+        >
+          {item.done && <Check className="size-4" />}
+        </button>
+        <button
+          type="button"
+          onClick={() => startEdit(item, store)}
+          title="Click to edit"
+          className="min-w-0 flex-1 py-1 text-left"
+        >
+          <span
+            className={`flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-sm ${
+              item.done
+                ? "text-muted-foreground line-through"
+                : "text-foreground"
+            }`}
+          >
+            {item.qty && (
+              <span className="text-muted-foreground">{item.qty}</span>
+            )}
+            <span>{item.text}</span>
+          </span>
+          {item.note && (
+            <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+              {item.note}
+            </span>
+          )}
+          {!item.done && (
+            <span className="mt-1 flex flex-wrap items-center gap-1">
+              {sortMode !== "category" && (
+                <span className="rounded-md bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-secondary-foreground">
+                  {item.category ?? "Other"}
+                </span>
+              )}
+              {view === ALL_VIEW && sortMode === "category" && (
+                <span className="text-[11px] font-medium text-muted-foreground">
+                  {storeLabel(store)}
+                </span>
+              )}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => removeItem(store, item.id)}
+          aria-label={`Remove ${formatShoppingItem(item)}`}
+          title="Remove item"
+          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-all hover:bg-destructive/10 hover:text-destructive md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+        >
+          <X className="size-4" />
+        </button>
+      </li>
+    );
+  };
+
   return (
     <section className="mb-8">
       <div className="rounded-2xl border border-border/60 bg-card p-4 sm:p-8">
@@ -655,9 +892,7 @@ export default function ShoppingList() {
               </h2>
               <p className="text-xs text-muted-foreground">
                 {totalCount > 0
-                  ? `${remainingCount} left${
-                      doneCount > 0 ? ` · ${doneCount} done` : ""
-                    }`
+                  ? `${totalCount} item${totalCount === 1 ? "" : "s"}`
                   : "Add items you need to pick up"}
               </p>
             </div>
@@ -778,16 +1013,6 @@ export default function ShoppingList() {
           </datalist>
           <button
             type="button"
-            onClick={clearAll}
-            disabled={totalCount === 0}
-            title="Delete all items"
-            aria-label="Delete all items"
-            className="flex size-11 items-center justify-center rounded-lg border border-border/60 bg-muted/40 text-muted-foreground transition-all hover:bg-destructive/10 hover:text-destructive active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40"
-          >
-            <Trash2 className="size-5" />
-          </button>
-          <button
-            type="button"
             onClick={handleAdd}
             disabled={!inputValue.trim()}
             title="Add item"
@@ -864,19 +1089,25 @@ export default function ShoppingList() {
             }}
             disabled={hideDoneToggleDisabled}
             aria-pressed={effectiveHideDone}
+            aria-label={
+              effectiveHideDone
+                ? "Show completed items"
+                : "Hide completed items"
+            }
             title={
               tripMode
                 ? "Trip mode always hides completed items"
-                : "Hide or show completed items"
+                : effectiveHideDone
+                  ? "Show completed items"
+                  : "Hide completed items"
             }
-            className={toolbarButtonClass(effectiveHideDone)}
+            className={iconToolbarButtonClass(effectiveHideDone)}
           >
             {effectiveHideDone ? (
               <Eye className="size-4" />
             ) : (
               <EyeOff className="size-4" />
             )}
-            {effectiveHideDone ? "Show done" : "Hide done"}
           </button>
           <select
             aria-label="Sort items"
@@ -886,53 +1117,112 @@ export default function ShoppingList() {
               setSortMode(value);
               writePref(SHOPPING_PREFS_KEYS.sort, value);
             }}
-            className="h-10 rounded-lg border border-border/60 bg-muted/30 px-2.5 text-sm font-medium text-foreground focus:border-ring/50 focus:outline-none focus:ring-2 focus:ring-ring/30"
+            className="h-10 rounded-lg border border-transparent bg-muted/40 px-2.5 text-sm font-medium text-foreground focus:border-ring/50 focus:outline-none focus:ring-2 focus:ring-ring/30"
           >
             <option value="manual">Manual order</option>
             <option value="alpha">A–Z</option>
             <option value="category">Categories</option>
           </select>
-          <button
-            type="button"
-            onClick={() => setBulkOpen((open) => !open)}
-            aria-expanded={bulkOpen}
-            className={toolbarButtonClass(bulkOpen)}
-          >
-            <Plus className="size-4" />
-            Bulk add
-          </button>
-          <button
-            type="button"
-            onClick={handleCopyList}
-            disabled={totalCount === 0}
-            title="Copy list as text"
-            className={toolbarButtonClass(false)}
-          >
-            {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-            <span className="hidden sm:inline">{copied ? "Copied" : "Copy"}</span>
-          </button>
-          {canShare && (
+          <div className="relative ml-auto" ref={actionsRef}>
             <button
               type="button"
-              onClick={handleShare}
-              disabled={totalCount === 0}
-              title="Share list"
-              className={toolbarButtonClass(false)}
+              onClick={() => setActionsOpen((open) => !open)}
+              aria-haspopup="menu"
+              aria-expanded={actionsOpen}
+              aria-label="More list actions"
+              title="More actions"
+              className={iconToolbarButtonClass(actionsOpen)}
             >
-              <Share2 className="size-4" />
-              <span className="hidden sm:inline">Share</span>
+              <MoreHorizontal className="size-5" />
             </button>
-          )}
-          {doneCount > 0 && (
-            <button
-              type="button"
-              onClick={clearDone}
-              className={toolbarButtonClass(false)}
-            >
-              <Trash2 className="size-4" />
-              Clear done ({doneCount})
-            </button>
-          )}
+            {actionsOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-full z-20 mt-1 min-w-52 rounded-lg border border-border/60 bg-popover p-1 shadow-lg backdrop-blur-sm"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setActionsOpen(false);
+                    setBulkOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-popover-foreground transition-colors hover:bg-accent"
+                >
+                  <Plus className="size-4" />
+                  Bulk add
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setActionsOpen(false);
+                    void handleCopyList();
+                  }}
+                  disabled={totalCount === 0}
+                  className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-popover-foreground transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-40"
+                >
+                  {copied ? (
+                    <Check className="size-4" />
+                  ) : (
+                    <Copy className="size-4" />
+                  )}
+                  {copied ? "Copied" : "Copy list"}
+                </button>
+                {canShare && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setActionsOpen(false);
+                      void handleShare();
+                    }}
+                    disabled={totalCount === 0}
+                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-popover-foreground transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-40"
+                  >
+                    <Share2 className="size-4" />
+                    Share list
+                  </button>
+                )}
+                {doneCount > 0 && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setActionsOpen(false);
+                      clearDone();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-popover-foreground transition-colors hover:bg-accent"
+                  >
+                    <Trash2 className="size-4" />
+                    Clear done ({doneCount})
+                  </button>
+                )}
+                <div className="my-1 h-px bg-border/60" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setActionsOpen(false);
+                    if (
+                      window.confirm(
+                        view === ALL_VIEW
+                          ? "Clear all shopping lists?"
+                          : `Clear the ${storeLabel(view)} list?`,
+                      )
+                    ) {
+                      clearAll();
+                    }
+                  }}
+                  disabled={totalCount === 0}
+                  className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:pointer-events-none disabled:opacity-40"
+                >
+                  <Trash2 className="size-4" />
+                  {view === ALL_VIEW ? "Clear all lists" : "Clear list"}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* List */}
@@ -955,10 +1245,10 @@ export default function ShoppingList() {
           <div className="space-y-3">
             {sections.map((section) => {
               const isCollapsed = section.collapsible && collapsed[section.key];
-              const sectionLeft = section.rows.filter(
-                (entry) => !entry.item.done,
-              ).length;
-              const sectionDone = section.rows.length - sectionLeft;
+              const openRows = section.rows.filter((entry) => !entry.item.done);
+              const doneRows = section.rows.filter((entry) => entry.item.done);
+              const doneKey = `${section.key}:completed`;
+              const doneCollapsed = collapsed[doneKey] ?? true;
               return (
                 <div key={section.key}>
                   {section.collapsible && (
@@ -976,244 +1266,41 @@ export default function ShoppingList() {
                         )}
                         {section.title}
                       </span>
-                      <span className="font-normal normal-case">
-                        {sectionLeft} left
-                        {sectionDone > 0 ? ` · ${sectionDone} done` : ""}
+                      <span className="rounded-md bg-muted/70 px-1.5 py-0.5 font-medium normal-case">
+                        {section.rows.length}
                       </span>
                     </button>
                   )}
                   {!isCollapsed && (
-                    <ul className="space-y-1">
-                      {section.rows.map(({ item, store }) => {
-                        const isEditing =
-                          editDraft?.id === item.id &&
-                          editDraft.sourceStore === store;
-                        if (isEditing && editDraft) {
-                          return (
-                            <li
-                              key={`${store}:${item.id}`}
-                              className="rounded-xl border border-primary/30 bg-muted/30 p-3"
-                            >
-                              <form
-                                onSubmit={(e) => {
-                                  e.preventDefault();
-                                  saveEdit();
-                                }}
-                                className="space-y-2"
-                              >
-                                <div className="flex flex-wrap gap-2">
-                                  <input
-                                    type="text"
-                                    aria-label="Quantity"
-                                    placeholder="Qty"
-                                    value={editDraft.qty}
-                                    onChange={(e) =>
-                                      setEditDraft({
-                                        ...editDraft,
-                                        qty: e.target.value,
-                                      })
-                                    }
-                                    className="h-10 w-24 rounded-lg border border-border/60 bg-background px-3 text-sm focus:border-ring/50 focus:outline-none focus:ring-2 focus:ring-ring/30"
-                                  />
-                                  <input
-                                    type="text"
-                                    aria-label="Item name"
-                                    value={editDraft.text}
-                                    onChange={(e) =>
-                                      setEditDraft({
-                                        ...editDraft,
-                                        text: e.target.value,
-                                      })
-                                    }
-                                    className="h-10 min-w-40 flex-1 rounded-lg border border-border/60 bg-background px-3 text-sm focus:border-ring/50 focus:outline-none focus:ring-2 focus:ring-ring/30"
-                                  />
-                                </div>
-                                <input
-                                  type="text"
-                                  aria-label="Note"
-                                  placeholder="Note (optional)"
-                                  value={editDraft.note}
-                                  onChange={(e) =>
-                                    setEditDraft({
-                                      ...editDraft,
-                                      note: e.target.value,
-                                    })
-                                  }
-                                  className="h-10 w-full rounded-lg border border-border/60 bg-background px-3 text-sm focus:border-ring/50 focus:outline-none focus:ring-2 focus:ring-ring/30"
-                                />
-                                <div className="flex flex-wrap gap-2">
-                                  <select
-                                    aria-label="Category"
-                                    value={editDraft.category}
-                                    onChange={(e) =>
-                                      setEditDraft({
-                                        ...editDraft,
-                                        category: e.target.value as ShoppingCategory,
-                                      })
-                                    }
-                                    className="h-10 rounded-lg border border-border/60 bg-background px-2 text-sm focus:border-ring/50 focus:outline-none focus:ring-2 focus:ring-ring/30"
-                                  >
-                                    {SHOPPING_CATEGORIES.map((category) => (
-                                      <option key={category} value={category}>
-                                        {category}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  <select
-                                    aria-label="Store"
-                                    value={editDraft.store}
-                                    onChange={(e) =>
-                                      setEditDraft({
-                                        ...editDraft,
-                                        store: e.target.value as ShoppingStore,
-                                      })
-                                    }
-                                    className="h-10 rounded-lg border border-border/60 bg-background px-2 text-sm focus:border-ring/50 focus:outline-none focus:ring-2 focus:ring-ring/30"
-                                  >
-                                    {SHOPPING_STORES.map((storeOption) => (
-                                      <option
-                                        key={storeOption.key}
-                                        value={storeOption.key}
-                                      >
-                                        {storeOption.label}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  {sortMode === "manual" && (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          moveItem(editDraft.sourceStore, item.id, -1)
-                                        }
-                                        title="Move up"
-                                        aria-label="Move item up"
-                                        className="flex size-10 items-center justify-center rounded-lg border border-border/60 hover:bg-muted/60"
-                                      >
-                                        <ArrowUp className="size-4" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          moveItem(editDraft.sourceStore, item.id, 1)
-                                        }
-                                        title="Move down"
-                                        aria-label="Move item down"
-                                        className="flex size-10 items-center justify-center rounded-lg border border-border/60 hover:bg-muted/60"
-                                      >
-                                        <ArrowDown className="size-4" />
-                                      </button>
-                                    </>
-                                  )}
-                                </div>
-                                <div className="flex flex-wrap gap-2">
-                                  <button
-                                    type="submit"
-                                    disabled={!editDraft.text.trim()}
-                                    className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-40"
-                                  >
-                                    <Check className="size-4" />
-                                    Save
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setEditDraft(null)}
-                                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border/60 px-4 text-sm font-medium transition-colors hover:bg-muted/60"
-                                  >
-                                    Cancel
-                                  </button>
-                                </div>
-                              </form>
-                            </li>
-                          );
-                        }
-                        return (
-                          <li
-                            key={`${store}:${item.id}`}
-                            onDragOver={(e) => handleDragOver(e, store, item.id)}
-                            onDrop={(e) => handleDrop(e, store, item.id)}
-                            className={`group flex min-h-14 items-center gap-1.5 rounded-lg px-1.5 py-1.5 transition-colors ${
-                              item.done ? "bg-muted/30" : "hover:bg-muted/40"
-                            } ${draggingId === item.id ? "opacity-40" : ""}`}
+                    <>
+                      {openRows.length > 0 && (
+                        <ul className="space-y-0.5">
+                          {openRows.map(renderRow)}
+                        </ul>
+                      )}
+                      {doneRows.length > 0 && (
+                        <div className="mt-1">
+                          <button
+                            type="button"
+                            onClick={() => toggleDoneGroup(doneKey)}
+                            aria-expanded={!doneCollapsed}
+                            className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/40"
                           >
-                            {sortMode === "manual" && (
-                              <span
-                                draggable
-                                onDragStart={(e) =>
-                                  handleDragStart(e, store, item.id)
-                                }
-                                onDragEnd={clearDrag}
-                                title="Drag to reorder"
-                                aria-label={`Drag ${formatShoppingItem(item)} to reorder`}
-                                className="flex size-9 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground/60 hover:bg-muted/60 hover:text-foreground active:cursor-grabbing"
-                              >
-                                <GripVertical className="size-4" />
-                              </span>
+                            {doneCollapsed ? (
+                              <ChevronRight className="size-3.5" />
+                            ) : (
+                              <ChevronDown className="size-3.5" />
                             )}
-                            <button
-                              type="button"
-                              onClick={() => toggleItem(store, item.id)}
-                              aria-label={
-                                item.done
-                                  ? `Mark ${formatShoppingItem(item)} as not done`
-                                  : `Mark ${formatShoppingItem(item)} as done`
-                              }
-                              aria-pressed={item.done}
-                              className={`flex size-10 shrink-0 items-center justify-center rounded-lg border-2 transition-all ${
-                                item.done
-                                  ? "border-primary bg-primary text-primary-foreground"
-                                  : "border-border hover:border-primary/50"
-                              }`}
-                            >
-                              {item.done && <Check className="size-5" />}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => startEdit(item, store)}
-                              title="Click to edit"
-                              className="min-w-0 flex-1 py-1 text-left"
-                            >
-                              <span
-                                className={`flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-sm ${
-                                  item.done
-                                    ? "text-muted-foreground line-through"
-                                    : "text-foreground"
-                                }`}
-                              >
-                                {item.qty && (
-                                  <span className="font-semibold">{item.qty}</span>
-                                )}
-                                <span>{item.text}</span>
-                              </span>
-                              {item.note && (
-                                <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                                  {item.note}
-                                </span>
-                              )}
-                              <span className="mt-1 flex flex-wrap gap-1">
-                                <span className="rounded-md bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-secondary-foreground">
-                                  {item.category ?? "Other"}
-                                </span>
-                                {view === ALL_VIEW && sortMode === "category" && (
-                                  <span className="rounded-md border border-border/60 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                                    {storeLabel(store)}
-                                  </span>
-                                )}
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => removeItem(store, item.id)}
-                              aria-label={`Remove ${formatShoppingItem(item)}`}
-                              title="Remove item"
-                              className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <X className="size-5" />
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                            Completed ({doneRows.length})
+                          </button>
+                          {!doneCollapsed && (
+                            <ul className="space-y-0.5">
+                              {doneRows.map(renderRow)}
+                            </ul>
+                          )}
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               );
